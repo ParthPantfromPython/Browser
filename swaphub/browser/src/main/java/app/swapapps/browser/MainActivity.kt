@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private val bookmarks = mutableListOf<String>()
     private val history = mutableListOf<String>()
     private var currentUrl = ""
+    private var desktopMode = false
     private val page = Color.rgb(246, 247, 252)
     private val ink = Color.rgb(31, 35, 52)
     private val muted = Color.rgb(123, 127, 146)
@@ -142,6 +143,8 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
             settings.safeBrowsingEnabled = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return false
@@ -347,20 +350,25 @@ class MainActivity : Activity() {
     }
 
     private fun showMenu() {
-        val items = arrayOf("Reload page", "Share current page", "Browsing history", "Make default browser", "Clear browsing cache", "About Browser")
+        val items = arrayOf("Reload page", "Find in page", "Desktop site", "Increase text size", "Decrease text size", "Share current page", "Browsing history", "Clear history", "Make default browser", "Clear browsing cache", "About Browser")
         android.app.AlertDialog.Builder(this)
             .setTitle("Browser menu")
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> if (browser.visibility == View.VISIBLE) browser.reload()
-                    1 -> shareCurrentPage()
-                    2 -> showHistory()
-                    3 -> requestDefaultBrowser()
-                    4 -> {
+                    1 -> findInPage()
+                    2 -> toggleDesktopMode()
+                    3 -> browser.settings.textZoom = (browser.settings.textZoom + 10).coerceAtMost(200)
+                    4 -> browser.settings.textZoom = (browser.settings.textZoom - 10).coerceAtLeast(70)
+                    5 -> shareCurrentPage()
+                    6 -> showHistory()
+                    7 -> { history.clear(); saveHistory(); android.widget.Toast.makeText(this, "History cleared", android.widget.Toast.LENGTH_SHORT).show() }
+                    8 -> requestDefaultBrowser()
+                    9 -> {
                         browser.clearCache(true)
                         android.widget.Toast.makeText(this, "Browsing cache cleared", android.widget.Toast.LENGTH_SHORT).show()
                     }
-                    5 -> android.app.AlertDialog.Builder(this)
+                    10 -> android.app.AlertDialog.Builder(this)
                         .setTitle("Browser")
                         .setMessage("A lightweight browser with on-device bookmarks and browsing history. Web pages use Android System WebView.")
                         .setPositiveButton("OK", null).show()
@@ -368,6 +376,28 @@ class MainActivity : Activity() {
             }.show()
     }
 
+
+
+    private fun findInPage() {
+        val field = EditText(this).apply { hint = "Find text on this page"; setSingleLine(true) }
+        android.app.AlertDialog.Builder(this).setTitle("Find in page").setView(field)
+            .setPositiveButton("Find") { _, _ -> val query = field.text.toString(); if (query.isNotBlank()) browser.findAllAsync(query) }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun toggleDesktopMode() {
+        desktopMode = !desktopMode
+        val settings = browser.settings
+        settings.userAgentString = if (desktopMode) {
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        } else {
+            WebView(this).settings.userAgentString
+        }
+        settings.useWideViewPort = desktopMode
+        settings.loadWithOverviewMode = desktopMode
+        browser.reload()
+        android.widget.Toast.makeText(this, if (desktopMode) "Desktop site enabled" else "Mobile site enabled", android.widget.Toast.LENGTH_SHORT).show()
+    }
 
     private fun shareCurrentPage() {
         val url = browser.url.orEmpty()
@@ -402,7 +432,7 @@ class MainActivity : Activity() {
                 return
             }
         }
-        android.widget.Toast.makeText(this, "Choose Swap Browser in Android Settings → Default apps.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, "Choose Browser in Android Settings → Default apps.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun loadBookmarks() {
