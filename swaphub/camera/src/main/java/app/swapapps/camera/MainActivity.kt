@@ -12,6 +12,15 @@ import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
 import android.view.ScaleGestureDetector
+import android.os.Handler
+import android.os.Looper
+import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoRecordEvent
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -35,6 +44,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var zoomLabel: TextView
     private var maxZoom = 1f
     private var currentZoom = 1f
+    private var videoCapture: VideoCapture<Recorder>? = null
+    private var recording: Recording? = null
+    private var cameraMode = "PHOTO"
+    private var timerSeconds = 0
+    private var gridEnabled = false
+    private var exposureIndex = 0
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var modeLabel: TextView
+    private lateinit var timerButton: TextView
+    private lateinit var gridOverlay: GridOverlay
     private var capture: ImageCapture? = null
     private var camera: Camera? = null
     private var front = false
@@ -69,6 +88,8 @@ class MainActivity : ComponentActivity() {
             scaleType = PreviewView.ScaleType.FILL_CENTER
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
+        gridOverlay = GridOverlay(this).apply { visibility = View.GONE }
+        root.addView(gridOverlay, FrameLayout.LayoutParams(-1, -1))
         val pinchZoom = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 currentZoom = (currentZoom * detector.scaleFactor).coerceIn(1f, maxZoom.coerceAtLeast(1f))
@@ -95,6 +116,8 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { toggleFlash() }
         }
         top.addView(flashButton)
+        timerButton = label("◷ OFF", 11f, Color.WHITE, true).apply { setPadding(dp(10), dp(10), dp(10), dp(10)); setOnClickListener { cycleTimer() } }
+        top.addView(timerButton)
         top.addView(label("▧", 20f, Color.WHITE, true).apply { setPadding(dp(12), dp(8), 0, dp(8)); setOnClickListener { openGallery() } })
         val topParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(14), dp(18), dp(14), 0)
@@ -107,7 +130,18 @@ class MainActivity : ComponentActivity() {
             background = rounded(0xCC101116.toInt(), 28)
             setPadding(dp(18), dp(15), dp(18), dp(18))
         }
-        bottom.addView(label("PHOTO", 10f, 0xFFB8F48A.toInt(), true).apply {
+        val modeScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf("PHOTO", "VIDEO", "PORTRAIT", "NIGHT", "PRO", "DOCUMENT", "SQUARE").forEach { mode ->
+            modeRow.addView(label(mode, 10f, if (mode == cameraMode) 0xFFB8F48A.toInt() else Color.WHITE, true).apply {
+                setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(if (mode == cameraMode) 0x553D6330 else 0x55333333, 20)
+                setOnClickListener { selectMode(mode, modeRow) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
+        }
+        modeScroll.addView(modeRow)
+        bottom.addView(modeScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        modeLabel = label("PHOTO MODE", 10f, 0xFFB8F48A.toInt(), true)
+        bottom.addView(modeLabel.apply {
             setPadding(0, 0, 0, dp(8))
         })
         val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -131,6 +165,11 @@ class MainActivity : ComponentActivity() {
         }
         zoomRow.addView(zoomBar, LinearLayout.LayoutParams(0, dp(34), 1f))
         bottom.addView(zoomRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
+        val toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        toolRow.addView(label("GRID", 10f, Color.WHITE, true).apply { setPadding(dp(12), dp(6), dp(12), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { gridEnabled = !gridEnabled; gridOverlay.visibility = if (gridEnabled) View.VISIBLE else View.GONE } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        toolRow.addView(label("EXPOSURE −", 10f, Color.WHITE, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { changeExposure(-1) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
+        toolRow.addView(label("EXPOSURE +", 10f, Color.WHITE, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { changeExposure(1) } })
+        bottom.addView(toolRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         val zoomPresets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         listOf(1f, 2f, 5f, 10f).forEach { preset ->
             zoomPresets.addView(label(preset.toInt().toString() + "×", 11f, Color.WHITE, true).apply {
@@ -155,7 +194,7 @@ class MainActivity : ComponentActivity() {
                 setColor(Color.WHITE)
                 setStroke(dp(5), 0xFFB8F48A.toInt())
             }
-            setOnClickListener { takePhoto() }
+            setOnClickListener { if (cameraMode == "VIDEO") { if (recording == null) startVideo() else stopVideo() } else takePhoto() }
             addView(View(this@MainActivity).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -191,11 +230,13 @@ class MainActivity : ComponentActivity() {
                 }
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .setCaptureMode(if (cameraMode == "NIGHT" || cameraMode == "PORTRAIT" || cameraMode == "DOCUMENT") ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                     .setFlashMode(if (flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF)
                     .build()
+                val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.HD)).build()
+                videoCapture = VideoCapture.withOutput(recorder)
                 provider.unbindAll()
-                camera = provider.bindToLifecycle(this, selector, preview, capture)
+                camera = provider.bindToLifecycle(this, selector, preview, capture, videoCapture)
                 maxZoom = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
                 camera?.cameraInfo?.zoomState?.observe(this) { state -> maxZoom = state.maxZoomRatio.coerceAtLeast(1f) }
                 currentZoom = 1f
@@ -206,6 +247,57 @@ class MainActivity : ComponentActivity() {
             }
         }, ContextCompat.getMainExecutor(this))
     }
+
+    private fun selectMode(mode: String, row: LinearLayout) {
+        if (recording != null) stopVideo()
+        cameraMode = mode
+        for (i in 0 until row.childCount) {
+            val v = row.getChildAt(i) as TextView
+            val selected = v.text.toString() == mode
+            v.setTextColor(if (selected) 0xFFB8F48A.toInt() else Color.WHITE)
+            v.background = rounded(if (selected) 0x553D6330 else 0x55333333, 20)
+        }
+        modeLabel.text = "$mode MODE"
+        flashButton.isEnabled = mode != "VIDEO" && !front
+        flashButton.alpha = if (flashButton.isEnabled) 1f else .4f
+        startCamera()
+    }
+
+    private fun cycleTimer() {
+        timerSeconds = when (timerSeconds) { 0 -> 3; 3 -> 5; 5 -> 10; else -> 0 }
+        timerButton.text = if (timerSeconds == 0) "◷ OFF" else "◷ ${timerSeconds}s"
+    }
+
+    private fun changeExposure(delta: Int) {
+        val state = camera?.cameraInfo?.exposureState ?: return
+        val range = state.exposureCompensationRange
+        exposureIndex = (exposureIndex + delta).coerceIn(range.lower, range.upper)
+        camera?.cameraControl?.setExposureCompensationIndex(exposureIndex)
+    }
+
+    private fun startVideo() {
+        val vc = videoCapture ?: return
+        val name = "Video_" + System.currentTimeMillis() + ".mp4"
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, name)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Camera")
+        }
+        val output = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+            .setContentValues(values).build()
+        recording = vc.output.prepareRecording(this, output).start(ContextCompat.getMainExecutor(this)) { event ->
+            if (event is VideoRecordEvent.Finalize) {
+                recording = null
+                shutter.alpha = 1f
+                if (event.hasError()) Toast.makeText(this, "Video could not be saved.", Toast.LENGTH_LONG).show()
+                else Toast.makeText(this, "Video saved to Movies / Camera ✓", Toast.LENGTH_SHORT).show()
+            }
+        }
+        shutter.alpha = .55f
+        Toast.makeText(this, "Recording… tap the shutter to stop", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun stopVideo() { recording?.stop(); recording = null }
 
     private fun toggleFlash() {
         flash = !flash
@@ -243,6 +335,17 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Camera is still starting. Try again in a moment.", Toast.LENGTH_SHORT).show()
             return
         }
+        if (timerSeconds > 0) {
+            val delay = timerSeconds * 1000L
+            Toast.makeText(this, "Taking photo in ${timerSeconds}s…", Toast.LENGTH_SHORT).show()
+            shutter.isEnabled = false
+            handler.postDelayed({ shutter.isEnabled = true; capturePhotoNow(imageCapture) }, delay)
+            return
+        }
+        capturePhotoNow(imageCapture)
+    }
+
+    private fun capturePhotoNow(imageCapture: ImageCapture) {
         shutter.isEnabled = false
         shutter.alpha = 0.55f
         val name = "Camera_" + System.currentTimeMillis() + ".jpg"
@@ -266,5 +369,25 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this@MainActivity, "Could not save photo. Please try again.", Toast.LENGTH_LONG).show()
             }
         })
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        recording?.stop()
+        super.onDestroy()
+    }
+
+    private class GridOverlay(context: android.content.Context) : View(context) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x88FFFFFF.toInt(); strokeWidth = 1.2f; style = android.graphics.Paint.Style.STROKE
+        }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat(); val h = height.toFloat()
+            canvas.drawLine(w / 3f, 0f, w / 3f, h, paint)
+            canvas.drawLine(2f * w / 3f, 0f, 2f * w / 3f, h, paint)
+            canvas.drawLine(0f, h / 3f, w, h / 3f, paint)
+            canvas.drawLine(0f, 2f * h / 3f, w, 2f * h / 3f, paint)
+        }
     }
 }
