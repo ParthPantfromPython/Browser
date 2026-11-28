@@ -197,6 +197,7 @@ class MainActivity : ComponentActivity() {
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, selector, preview, capture)
                 maxZoom = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+                camera?.cameraInfo?.zoomState?.observe(this) { state -> maxZoom = state.maxZoomRatio.coerceAtLeast(1f) }
                 currentZoom = 1f
                 if (::zoomLabel.isInitialized) zoomLabel.text = "1.0×"
                 updateFlashUi()
