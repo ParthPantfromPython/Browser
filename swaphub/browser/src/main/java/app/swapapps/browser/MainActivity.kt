@@ -81,8 +81,8 @@ class MainActivity : Activity() {
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    progress.progress = newProgress
-                    progress.visibility = if (newProgress >= 100) ProgressBar.GONE else ProgressBar.VISIBLE
+                    this@MainActivity.progress.progress = newProgress
+                    this@MainActivity.progress.visibility = if (newProgress >= 100) ProgressBar.GONE else ProgressBar.VISIBLE
                 }
             }
             setDownloadListener { url, _, _, _, _ ->
