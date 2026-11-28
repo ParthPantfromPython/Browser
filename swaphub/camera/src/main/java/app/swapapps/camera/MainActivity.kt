@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
             background = rounded(0x99000000.toInt(), 22)
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(label("SWAP CAMERA", 12f, Color.WHITE, true).apply { gravity = Gravity.START })
+        brand.addView(label("CAMERA", 12f, Color.WHITE, true).apply { gravity = Gravity.START })
         brand.addView(label("Capture the moment", 10f, 0xFFBFC3CE.toInt()).apply { gravity = Gravity.START })
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         flashButton = label("ϟ  OFF", 12f, Color.WHITE, true).apply {
