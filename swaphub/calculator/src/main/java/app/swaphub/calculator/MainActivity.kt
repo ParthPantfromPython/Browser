@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     private lateinit var resultView: TextView
     private lateinit var historyView: TextView
     private val history = mutableListOf<String>()
+    private var memory = 0.0
     private val page = Color.rgb(246, 247, 252)
     private val ink = Color.rgb(31, 35, 52)
     private val muted = Color.rgb(126, 130, 148)
@@ -34,6 +35,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = page
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         loadHistory()
+        memory = java.lang.Double.longBitsToDouble(prefs.getLong("memory", 0L))
         buildScreen()
         refresh()
     }
@@ -94,6 +96,11 @@ class MainActivity : Activity() {
             bottomMargin = dp(15)
         })
 
+        val memoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("MC", "MR", "M+", "M−").forEach { key ->
+            memoryRow.addView(chip(key) { memoryPress(key) }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+        }
+        root.addView(memoryRow, LinearLayout.LayoutParams(-1, dp(48)))
         val keys = listOf(
             listOf("(", ")", "π", "x²"),
             listOf("AC", "DEL", "%", "÷"),
@@ -159,6 +166,21 @@ class MainActivity : Activity() {
             elevation = dp(1).toFloat()
             setOnClickListener { press(key) }
         }
+    }
+
+
+    private fun memoryPress(key: String) {
+        val value = try { if (expression.isBlank()) 0.0 else Parser(expression).parse() } catch (_: Exception) { 0.0 }
+        when (key) {
+            "MC" -> memory = 0.0
+            "MR" -> expression += format(memory)
+            "M+" -> memory += value
+            "M−" -> memory -= value
+        }
+        prefs.edit().putLong("memory", java.lang.Double.doubleToRawLongBits(memory)).apply()
+        refresh()
+        val message = if (key == "MC") "Memory cleared" else if (key == "MR") "Memory recalled" else "Memory updated"
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun press(key: String) {
