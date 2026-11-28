@@ -87,7 +87,7 @@ class MainActivity : Activity() {
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(text("SWAP  /  BROWSER", 12f, purple, true))
+        brand.addView(text("BROWSER", 12f, purple, true))
         brand.addView(text("A cleaner way to explore", 11f, muted))
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(pill("Make default") { requestDefaultBrowser() })
