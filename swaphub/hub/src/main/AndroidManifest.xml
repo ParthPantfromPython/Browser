@@ -1,0 +1,27 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <queries>
+        <package android:name="com.brave.browser"/><package android:name="org.mozilla.firefox"/>
+        <package android:name="com.duckduckgo.mobile.android"/><package android:name="com.google.android.apps.photos"/>
+        <package android:name="deckers.thibault.aves"/><package android:name="org.fossify.gallery"/>
+        <package android:name="org.videolan.vlc"/><package android:name="in.krosbits.musicolet"/>
+        <package android:name="com.spotify.music"/><package android:name="com.google.android.keep"/>
+        <package android:name="net.gsantner.markor"/><package android:name="md.obsidian"/>
+        <package android:name="com.google.android.calculator"/><package android:name="org.solovyev.android.calculator"/>
+        <package android:name="org.fossify.math"/><package android:name="com.google.android.apps.nbu.files"/>
+        <package android:name="me.zhanghai.android.files"/><package android:name="com.amaze.filemanager"/>
+        <package android:name="com.google.android.calendar"/><package android:name="ws.xsoh.etar"/>
+        <package android:name="org.fossify.calendar"/><package android:name="com.google.android.deskclock"/>
+        <package android:name="org.fossify.clock"/><package android:name="net.sourceforge.opencamera"/>
+        <package android:name="com.caddish_hedgehog.hedgecam2"/>
+    </queries>
+    <application android:theme="@style/SwapTheme" android:label="SwapHub"
+        android:allowBackup="true" android:supportsRtl="true">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
