@@ -23,6 +23,10 @@ class MainActivity : Activity() {
     private lateinit var historyView: TextView
     private val history = mutableListOf<String>()
     private var memory = 0.0
+    private var scientificMode = false
+    private var angleDegrees = true
+    private lateinit var scientificPanel: LinearLayout
+    private lateinit var angleButton: TextView
     private val page = Color.rgb(246, 247, 252)
     private val ink = Color.rgb(31, 35, 52)
     private val muted = Color.rgb(126, 130, 148)
@@ -66,7 +70,9 @@ class MainActivity : Activity() {
         brand.addView(text("CALCULATOR", 12f, purple, true))
         brand.addView(text("Simple maths. Clear answers.", 12f, muted))
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(chip("DEG") { angleDegrees = !angleDegrees; angleButton.text = if (angleDegrees) "DEG" else "RAD" }.also { angleButton = it })
         top.addView(chip("History") { showHistory() })
+        top.addView(chip("Scientific") { scientificMode = !scientificMode; scientificPanel.visibility = if (scientificMode) View.VISIBLE else View.GONE })
         root.addView(top)
 
         val display = LinearLayout(this).apply {
@@ -101,6 +107,15 @@ class MainActivity : Activity() {
             memoryRow.addView(chip(key) { memoryPress(key) }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
         }
         root.addView(memoryRow, LinearLayout.LayoutParams(-1, dp(48)))
+        scientificPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        listOf(listOf("sin", "cos", "tan", "√", "ln"), listOf("log", "xʸ", "1/x", "!", "e")).forEach { scienceKeys ->
+            val scienceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            scienceKeys.forEach { key ->
+                scienceRow.addView(keyView(key), LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(5); bottomMargin = dp(5) })
+            }
+            scientificPanel.addView(scienceRow)
+        }
+        root.addView(scientificPanel, LinearLayout.LayoutParams(-1, -2))
         val keys = listOf(
             listOf("(", ")", "π", "x²"),
             listOf("AC", "DEL", "%", "÷"),
@@ -142,8 +157,8 @@ class MainActivity : Activity() {
     }
 
     private fun keyView(key: String): TextView {
-        val operator = key in listOf("÷", "×", "−", "+", "%")
-        val special = key in listOf("AC", "DEL", "±")
+        val operator = key in listOf("÷", "×", "−", "+", "%", "xʸ")
+        val special = key in listOf("AC", "DEL", "±") || key in listOf("sin", "cos", "tan", "√", "ln", "log", "1/x", "!", "e")
         val fill = when {
             key == "=" -> purple
             operator -> Color.rgb(232, 230, 255)
@@ -170,7 +185,7 @@ class MainActivity : Activity() {
 
 
     private fun memoryPress(key: String) {
-        val value = try { if (expression.isBlank()) 0.0 else Parser(expression).parse() } catch (_: Exception) { 0.0 }
+        val value = try { if (expression.isBlank()) 0.0 else Parser(expression, angleDegrees).parse() } catch (_: Exception) { 0.0 }
         when (key) {
             "MC" -> memory = 0.0
             "MR" -> expression += format(memory)
@@ -205,6 +220,12 @@ class MainActivity : Activity() {
             "(" -> expression += "("
             ")" -> if (expression.count { it == '(' } > expression.count { it == ')' } && (expression.lastOrNull()?.isDigit() == true || expression.lastOrNull() == ')')) expression += ")"
             "π" -> expression += "3.141592653589793"
+            "e" -> expression += "2.718281828459045"
+            "sin", "cos", "tan", "ln", "log" -> expression += key + "("
+            "√" -> expression += "sqrt("
+            "xʸ" -> expression += "^"
+            "1/x" -> if (expression.isNotBlank()) expression = "1/($expression)"
+            "!" -> if (expression.isNotBlank()) expression += "!"
             "x²" -> if (expression.isNotBlank()) expression = "($expression)×($expression)"
             "%" -> if (expression.lastOrNull()?.isDigit() == true || expression.lastOrNull() == '.') expression += "%"
             "." -> {
@@ -295,7 +316,7 @@ class MainActivity : Activity() {
         prefs.edit().putString("history", a.toString()).apply()
     }
 
-    private class Parser(private val source: String) {
+    private class Parser(private val source: String, private val degrees: Boolean) {
         private var index = 0
         fun parse(): Double {
             val result = expression()
@@ -315,27 +336,78 @@ class MainActivity : Activity() {
             }
         }
         private fun term(): Double {
-            var value = factor()
+            var value = power()
             while (true) {
                 skipSpaces()
                 value = when (peek()) {
-                    '×', '*' -> { index++; value * factor() }
-                    '÷', '/' -> {
+                    '×', '*' -> { index++; value * power() }
+                    '÷', '/' -> { index++; val d = power(); if (d == 0.0) throw ArithmeticException("Divide by zero"); value / d }
+                    else -> return value
+                }
+            }
+        }
+        private fun power(): Double {
+            val base = unary()
+            skipSpaces()
+            return if (peek() == '^') { index++; Math.pow(base, power()) } else base
+        }
+        private fun unary(): Double {
+            skipSpaces()
+            return when (peek()) {
+                '+' -> { index++; unary() }
+                '−', '-' -> { index++; -unary() }
+                else -> postfix()
+            }
+        }
+        private fun postfix(): Double {
+            var value = primary()
+            while (true) {
+                skipSpaces()
+                when (peek()) {
+                    '%' -> { index++; value /= 100.0 }
+                    '!' -> {
                         index++
-                        val divisor = factor()
-                        if (divisor == 0.0) throw ArithmeticException("Divide by zero")
-                        value / divisor
+                        if (value < 0 || value > 170 || value % 1.0 != 0.0) throw ArithmeticException("Factorial needs a whole number from 0 to 170")
+                        var product = 1.0
+                        for (n in 2..value.toInt()) product *= n.toDouble()
+                        value = product
                     }
                     else -> return value
                 }
             }
         }
-        private fun factor(): Double {
+        private fun primary(): Double {
             skipSpaces()
-            when (peek()) {
-                '(' -> { index++; val nested = expression(); skipSpaces(); if (peek() != ')') throw IllegalArgumentException("Missing closing bracket"); index++; return nested }
-                '+' -> { index++; return factor() }
-                '−', '-' -> { index++; return -factor() }
+            if (peek() == '(') {
+                index++
+                val value = expression()
+                skipSpaces()
+                if (peek() != ')') throw IllegalArgumentException("Missing closing bracket")
+                index++
+                return value
+            }
+            if (peek()?.isLetter() == true) {
+                val start = index
+                while (peek()?.isLetter() == true) index++
+                val name = source.substring(start, index).lowercase()
+                if (name == "e") return Math.E
+                skipSpaces()
+                if (peek() != '(') throw IllegalArgumentException("Function needs brackets")
+                index++
+                val arg = expression()
+                skipSpaces()
+                if (peek() != ')') throw IllegalArgumentException("Missing closing bracket")
+                index++
+                val angle = if (degrees) Math.toRadians(arg) else arg
+                return when (name) {
+                    "sin" -> sin(angle)
+                    "cos" -> cos(angle)
+                    "tan" -> tan(angle)
+                    "sqrt" -> sqrt(arg)
+                    "ln" -> ln(arg)
+                    "log" -> log10(arg)
+                    else -> throw IllegalArgumentException("Unknown function")
+                }
             }
             val start = index
             var dots = 0
@@ -345,9 +417,7 @@ class MainActivity : Activity() {
                 index++
             }
             if (start == index) throw IllegalArgumentException("Number expected")
-            var number = source.substring(start, index).toDouble()
-            if (peek() == '%') { index++; number /= 100.0 }
-            return number
+            return source.substring(start, index).toDouble()
         }
         private fun peek(): Char? = if (index < source.length) source[index] else null
         private fun skipSpaces() { while (index < source.length && source[index].isWhitespace()) index++ }
