@@ -151,21 +151,21 @@ class MainActivity : Activity() {
                     currentUrl = url.orEmpty()
                     address.setText(currentUrl)
                     bookmarkButton.text = if (bookmarks.contains(currentUrl)) "★" else "☆"
-                    progress.visibility = View.VISIBLE
-                    progress.progress = 8
+                    this@MainActivity.progress.visibility = View.VISIBLE
+                    this@MainActivity.progress.progress = 8
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     currentUrl = url.orEmpty()
                     address.setText(currentUrl)
                     bookmarkButton.text = if (bookmarks.contains(currentUrl)) "★" else "☆"
-                    progress.progress = 100
-                    progress.postDelayed({ progress.visibility = View.GONE }, 180)
+                    this@MainActivity.progress.progress = 100
+                    this@MainActivity.progress.postDelayed({ this@MainActivity.progress.visibility = View.GONE }, 180)
                 }
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    progress.progress = newProgress
-                    progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
+                    this@MainActivity.progress.progress = newProgress
+                    this@MainActivity.progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
                 }
             }
             setDownloadListener { url, _, _, _, _ ->
@@ -202,7 +202,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildHome(): ScrollView {
-        val scroll = ScrollView(this).apply { fillViewport = true; clipToPadding = false }
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(10), 0, dp(16))
@@ -318,7 +318,7 @@ class MainActivity : Activity() {
         browser.stopLoading()
         browser.visibility = View.GONE
         homePanel.visibility = View.VISIBLE
-        progress.visibility = View.GONE
+        this@MainActivity.progress.visibility = View.GONE
         address.setText("")
         currentUrl = ""
         bookmarkButton.text = "☆"
