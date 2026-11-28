@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
         }
         val modeScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf("PHOTO", "VIDEO", "PORTRAIT", "NIGHT", "PRO", "DOCUMENT", "SQUARE").forEach { mode ->
+        listOf("PHOTO", "VIDEO", "PORTRAIT", "NIGHT", "PRO", "DOCUMENT").forEach { mode ->
             modeRow.addView(label(mode, 10f, if (mode == cameraMode) 0xFFB8F48A.toInt() else Color.WHITE, true).apply {
                 setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(if (mode == cameraMode) 0x553D6330 else 0x55333333, 20)
                 setOnClickListener { selectMode(mode, modeRow) }
@@ -308,13 +308,8 @@ class MainActivity : ComponentActivity() {
     private fun updateFlashUi() {
         flashButton.text = if (flash) "ϟ  ON" else "ϟ  OFF"
         flashButton.background = rounded(if (flash) 0xFF526F37.toInt() else 0x55333333, 30)
-        if (front) {
-            flashButton.alpha = 0.45f
-            flashButton.isEnabled = false
-        } else {
-            flashButton.alpha = 1f
-            flashButton.isEnabled = true
-        }
+        flashButton.isEnabled = !front && cameraMode != "VIDEO"
+        flashButton.alpha = if (flashButton.isEnabled) 1f else 0.45f
     }
 
     private fun switchCamera() {
