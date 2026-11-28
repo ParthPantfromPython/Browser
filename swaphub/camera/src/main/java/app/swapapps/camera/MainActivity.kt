@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
+import android.view.ScaleGestureDetector
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var shutter: View
     private lateinit var zoomLabel: TextView
     private var maxZoom = 1f
+    private var currentZoom = 1f
     private var capture: ImageCapture? = null
     private var camera: Camera? = null
     private var front = false
@@ -67,6 +69,15 @@ class MainActivity : ComponentActivity() {
             scaleType = PreviewView.ScaleType.FILL_CENTER
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
+        val pinchZoom = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                currentZoom = (currentZoom * detector.scaleFactor).coerceIn(1f, maxZoom.coerceAtLeast(1f))
+                camera?.cameraControl?.setZoomRatio(currentZoom)
+                if (::zoomLabel.isInitialized) zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", currentZoom)
+                return true
+            }
+        })
+        previewView.setOnTouchListener { _, event -> pinchZoom.onTouchEvent(event); true }
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -103,13 +114,14 @@ class MainActivity : ComponentActivity() {
         zoomLabel = label("1.0×", 11f, Color.WHITE, true)
         zoomRow.addView(zoomLabel, LinearLayout.LayoutParams(dp(48), -2))
         val zoomBar = SeekBar(this).apply {
-            max = 30
+            max = 1000
             progress = 0
             progressTintList = android.content.res.ColorStateList.valueOf(0xFFB8F48A.toInt())
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    val ratio = 1f + (maxZoom - 1f) * progress / 30f
+                    val ratio = 1f + (maxZoom - 1f) * progress / 1000f
+                    currentZoom = ratio
                     camera?.cameraControl?.setZoomRatio(ratio)
                     zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", ratio)
                 }
@@ -118,7 +130,20 @@ class MainActivity : ComponentActivity() {
             })
         }
         zoomRow.addView(zoomBar, LinearLayout.LayoutParams(0, dp(34), 1f))
-        bottom.addView(zoomRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+        bottom.addView(zoomRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
+        val zoomPresets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf(1f, 2f, 5f, 10f).forEach { preset ->
+            zoomPresets.addView(label(preset.toInt().toString() + "×", 11f, Color.WHITE, true).apply {
+                background = rounded(0x55333333, 20)
+                setPadding(dp(13), dp(6), dp(13), dp(6))
+                setOnClickListener {
+                    currentZoom = preset.coerceAtMost(maxZoom).coerceAtLeast(1f)
+                    camera?.cameraControl?.setZoomRatio(currentZoom)
+                    zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", currentZoom)
+                }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        }
+        bottom.addView(zoomPresets, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -144,7 +169,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { switchCamera() }
         }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { weight = 1f; gravity = Gravity.CENTER })
         bottom.addView(controls)
-        bottom.addView(label("Photos are saved to Pictures / Swap Camera", 10f, 0xFF9DA2AE.toInt()).apply {
+        bottom.addView(label("Photos are saved to Pictures / Camera", 10f, 0xFF9DA2AE.toInt()).apply {
             setPadding(0, dp(11), 0, 0)
         })
         val bottomParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
@@ -172,6 +197,8 @@ class MainActivity : ComponentActivity() {
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, selector, preview, capture)
                 maxZoom = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+                currentZoom = 1f
+                if (::zoomLabel.isInitialized) zoomLabel.text = "1.0×"
                 updateFlashUi()
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not start the camera. Please try again.", Toast.LENGTH_LONG).show()
@@ -217,11 +244,11 @@ class MainActivity : ComponentActivity() {
         }
         shutter.isEnabled = false
         shutter.alpha = 0.55f
-        val name = "SwapCamera_" + System.currentTimeMillis() + ".jpg"
+        val name = "Camera_" + System.currentTimeMillis() + ".jpg"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Swap Camera")
+            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Camera")
         }
         val output = ImageCapture.OutputFileOptions.Builder(
             contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
