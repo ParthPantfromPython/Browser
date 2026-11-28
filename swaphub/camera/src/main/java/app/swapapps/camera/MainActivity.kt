@@ -11,6 +11,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -22,7 +23,10 @@ import androidx.core.content.ContextCompat
 class MainActivity:ComponentActivity() {
     private lateinit var previewView:PreviewView
     private var capture:ImageCapture?=null
-    private val permissionCode=71
+    private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCamera()
+        else Toast.makeText(this, "Camera permission is needed to take photos.", Toast.LENGTH_LONG).show()
+    }
 
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,13 +46,7 @@ class MainActivity:ComponentActivity() {
         root.addView(shutter,params)
         setContentView(root)
         if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera()
-        else requestPermissions(arrayOf(Manifest.permission.CAMERA),permissionCode)
-    }
-
-    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray) {
-        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
-        if(requestCode==permissionCode&&grantResults.isNotEmpty()&&grantResults[0]==PackageManager.PERMISSION_GRANTED) startCamera()
-        else Toast.makeText(this,"Camera permission is needed to take photos.",Toast.LENGTH_LONG).show()
+        else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
     private fun startCamera() {
