@@ -188,7 +188,13 @@ class MainActivity : Activity() {
         val value = try { if (expression.isBlank()) 0.0 else Parser(expression, angleDegrees).parse() } catch (_: Exception) { 0.0 }
         when (key) {
             "MC" -> memory = 0.0
-            "MR" -> expression += format(memory)
+            "MR" -> {
+                val recalled = format(memory)
+                expression = if (expression.isBlank()) recalled else {
+                    val last = expression.last()
+                    if (last.isDigit() || last == ')' || last == '.') expression + "×" + recalled else expression + recalled
+                }
+            }
             "M+" -> memory += value
             "M−" -> memory -= value
         }
