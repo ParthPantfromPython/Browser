@@ -17,13 +17,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK platform and build tools
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
       - name: Build all APKs
         working-directory: swaphub
-        run: gradle --no-daemon :hub:assembleDebug :notes:assembleDebug :calculator:assembleDebug
+        run: gradle --no-daemon --stacktrace :hub:assembleDebug :notes:assembleDebug :calculator:assembleDebug
       - name: Collect APKs
         run: |
           mkdir -p apk-output
