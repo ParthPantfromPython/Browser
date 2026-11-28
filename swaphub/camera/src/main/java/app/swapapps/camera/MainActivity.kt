@@ -23,6 +23,7 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoRecordEvent
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.HorizontalScrollView
 import android.widget.TextView
 import android.widget.SeekBar
 import android.widget.Toast
