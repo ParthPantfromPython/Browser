@@ -33,6 +33,7 @@ class MainActivity : Activity() {
     private lateinit var bookmarkButton: TextView
     private lateinit var bookmarkList: LinearLayout
     private val bookmarks = mutableListOf<String>()
+    private val history = mutableListOf<String>()
     private var currentUrl = ""
     private val page = Color.rgb(246, 247, 252)
     private val ink = Color.rgb(31, 35, 52)
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = page
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         loadBookmarks()
+        loadHistory()
         buildScreen()
         val incoming = intent?.data
         if (incoming != null && (incoming.scheme == "http" || incoming.scheme == "https")) openUrl(incoming.toString())
@@ -156,6 +158,7 @@ class MainActivity : Activity() {
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     currentUrl = url.orEmpty()
+                    if (currentUrl.startsWith("http")) { history.remove(currentUrl); history.add(0, currentUrl); while (history.size > 40) history.removeAt(history.lastIndex); saveHistory() }
                     address.setText(currentUrl)
                     bookmarkButton.text = if (bookmarks.contains(currentUrl)) "★" else "☆"
                     this@MainActivity.progress.progress = 100
@@ -344,22 +347,51 @@ class MainActivity : Activity() {
     }
 
     private fun showMenu() {
-        val items = arrayOf("Make default browser", "Clear browsing cache", "About Swap Browser")
+        val items = arrayOf("Reload page", "Share current page", "Browsing history", "Make default browser", "Clear browsing cache", "About Browser")
         android.app.AlertDialog.Builder(this)
             .setTitle("Browser menu")
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> requestDefaultBrowser()
-                    1 -> {
+                    0 -> if (browser.visibility == View.VISIBLE) browser.reload()
+                    1 -> shareCurrentPage()
+                    2 -> showHistory()
+                    3 -> requestDefaultBrowser()
+                    4 -> {
                         browser.clearCache(true)
                         android.widget.Toast.makeText(this, "Browsing cache cleared", android.widget.Toast.LENGTH_SHORT).show()
                     }
-                    2 -> android.app.AlertDialog.Builder(this)
-                        .setTitle("Swap Browser")
-                        .setMessage("A lightweight browser with private on-device bookmarks. Browsing pages use your Android system WebView.")
+                    5 -> android.app.AlertDialog.Builder(this)
+                        .setTitle("Browser")
+                        .setMessage("A lightweight browser with on-device bookmarks and browsing history. Web pages use Android System WebView.")
                         .setPositiveButton("OK", null).show()
                 }
             }.show()
+    }
+
+
+    private fun shareCurrentPage() {
+        val url = browser.url.orEmpty()
+        if (url.isBlank()) { android.widget.Toast.makeText(this, "Open a page first.", android.widget.Toast.LENGTH_SHORT).show(); return }
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, url) }, "Share page"))
+    }
+
+    private fun showHistory() {
+        if (history.isEmpty()) { android.app.AlertDialog.Builder(this).setTitle("Browsing history").setMessage("Pages you visit will appear here.").setPositiveButton("OK", null).show(); return }
+        android.app.AlertDialog.Builder(this).setTitle("Browsing history")
+            .setItems(history.map { Uri.parse(it).host ?: it }.toTypedArray()) { _, which -> openUrl(history[which]) }
+            .setNeutralButton("Clear history") { _, _ -> history.clear(); saveHistory() }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun loadHistory() {
+        history.clear()
+        try { val a = JSONArray(prefs.getString("history", "[]") ?: "[]"); for (i in 0 until a.length()) history.add(a.getString(i)) } catch (_: Exception) { history.clear() }
+    }
+
+    private fun saveHistory() {
+        val a = JSONArray()
+        history.forEach { a.put(it) }
+        prefs.edit().putString("history", a.toString()).apply()
     }
 
     private fun requestDefaultBrowser() {
