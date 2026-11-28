@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private val history = mutableListOf<String>()
     private var currentUrl = ""
     private var desktopMode = false
+    private var mobileUserAgent = ""
     private val page = Color.rgb(246, 247, 252)
     private val ink = Color.rgb(31, 35, 52)
     private val muted = Color.rgb(123, 127, 146)
@@ -139,6 +140,7 @@ class MainActivity : Activity() {
         browser = WebView(this).apply {
             visibility = View.GONE
             setBackgroundColor(Color.WHITE)
+            mobileUserAgent = settings.userAgentString
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
@@ -391,7 +393,7 @@ class MainActivity : Activity() {
         settings.userAgentString = if (desktopMode) {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         } else {
-            WebView(this).settings.userAgentString
+            mobileUserAgent
         }
         settings.useWideViewPort = desktopMode
         settings.loadWithOverviewMode = desktopMode
