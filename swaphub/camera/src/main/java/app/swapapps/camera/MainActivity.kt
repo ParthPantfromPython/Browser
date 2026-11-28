@@ -14,6 +14,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.SeekBar
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +31,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var flashButton: TextView
     private lateinit var shutter: View
+    private lateinit var zoomLabel: TextView
+    private var maxZoom = 1f
     private var capture: ImageCapture? = null
     private var camera: Camera? = null
     private var front = false
@@ -81,6 +84,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { toggleFlash() }
         }
         top.addView(flashButton)
+        top.addView(label("▧", 20f, Color.WHITE, true).apply { setPadding(dp(12), dp(8), 0, dp(8)); setOnClickListener { openGallery() } })
         val topParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(14), dp(18), dp(14), 0)
         }
@@ -93,8 +97,28 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(18), dp(15), dp(18), dp(18))
         }
         bottom.addView(label("PHOTO", 10f, 0xFFB8F48A.toInt(), true).apply {
-            setPadding(0, 0, 0, dp(12))
+            setPadding(0, 0, 0, dp(8))
         })
+        val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        zoomLabel = label("1.0×", 11f, Color.WHITE, true)
+        zoomRow.addView(zoomLabel, LinearLayout.LayoutParams(dp(48), -2))
+        val zoomBar = SeekBar(this).apply {
+            max = 30
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFB8F48A.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val ratio = 1f + (maxZoom - 1f) * progress / 30f
+                    camera?.cameraControl?.setZoomRatio(ratio)
+                    zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", ratio)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        zoomRow.addView(zoomBar, LinearLayout.LayoutParams(0, dp(34), 1f))
+        bottom.addView(zoomRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -147,6 +171,7 @@ class MainActivity : ComponentActivity() {
                     .build()
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, selector, preview, capture)
+                maxZoom = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
                 updateFlashUi()
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not start the camera. Please try again.", Toast.LENGTH_LONG).show()
@@ -176,6 +201,13 @@ class MainActivity : ComponentActivity() {
         front = !front
         if (front) flash = false
         startCamera()
+    }
+
+    private fun openGallery() {
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
+        }
+        try { startActivity(intent) } catch (_: Exception) { Toast.makeText(this, "No gallery app is available.", Toast.LENGTH_SHORT).show() }
     }
 
     private fun takePhoto() {
