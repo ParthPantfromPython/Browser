@@ -210,7 +210,7 @@ class MainActivity : Activity() {
             "AC" -> expression = ""
             "DEL" -> if (expression.isNotEmpty()) expression = expression.dropLast(1)
             "=" -> {
-                val result = try { Parser(expression).parse() } catch (_: Exception) { null }
+                val result = try { Parser(expression, angleDegrees).parse() } catch (_: Exception) { null }
                 if (result == null || !result.isFinite()) {
                     resultView.text = "Check expression"
                     return
@@ -271,7 +271,7 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         expressionView.text = expression.ifBlank { " " }
-        val preview = if (expression.isBlank()) null else try { Parser(expression).parse() } catch (_: Exception) { null }
+        val preview = if (expression.isBlank()) null else try { Parser(expression, angleDegrees).parse() } catch (_: Exception) { null }
         resultView.text = if (expression.isBlank()) "0" else if (preview != null && preview.isFinite()) format(preview) else " "
         historyView.text = if (history.isEmpty()) "Your calculations stay on this phone." else "RECENT  •  " + history.first().take(28)
     }
