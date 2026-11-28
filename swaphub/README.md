@@ -1,32 +1,25 @@
-# Standalone Android replacement apps
+# SwapApps — Flagship Android replacements
 
-This build produces separate apps you can install and use instead of common preinstalled phone apps. It does not include an app manager or app marketplace.
+This release intentionally focuses on three independent apps with finished everyday workflows instead of shipping a larger set of unfinished prototypes.
 
-APK bundle:
-- Swap Browser — web browsing, address/search bar, navigation and Android browser-role request.
-- Swap Gallery — local photo gallery.
-- Swap Music — local audio library and player.
-- Swap Notes — notes saved privately on this device.
-- Swap Calculator — everyday arithmetic.
-- Swap Files — open and revisit files using Android's secure file picker.
-- Swap Calendar — personal local event list with a shortcut to add an event to the phone calendar.
-- Swap Clock — clock, stopwatch, countdown timer and alarm shortcut.
-- Swap Camera — camera preview and photo capture.
+## Apps
+
+- **Swap Notes** — multiple local notes, live search, pinned notes, colour-coded cards, auto-save, delete confirmation and private on-device storage.
+- **Swap Calculator** — full keypad, live expression preview, decimal and percentage support, sign toggle, delete, safe expression parsing, recent calculations and copy-answer action.
+- **Swap Browser** — custom start page, search/address field, quick access shortcuts, saved bookmarks, browser navigation, cache clearing and Android default-browser role request.
+
+Each app is a separate APK and can be installed independently. User data is stored locally by the relevant app.
 
 ## Build
 
-JDK 17 and Android SDK platform 35 are required. From this directory:
+Requires JDK 17 and Android SDK platform 35:
 
-    gradle :browser:assembleDebug :gallery:assembleDebug :music:assembleDebug :notes:assembleDebug :calculator:assembleDebug :files:assembleDebug :calendar:assembleDebug :clock:assembleDebug :camera:assembleDebug
+    gradle :notes:assembleDebug :calculator:assembleDebug :browser:assembleDebug
 
-APKs are emitted in each module's build/outputs/apk/debug directory. GitHub Actions collects them into one downloadable artifact.
+GitHub Actions builds and collects these three APKs into the `swapapps-flagship-android` artifact.
 
 ## Android limitations
 
-These are normal third-party APKs. Android may let you choose Swap Browser as the default browser and choose other apps through supported "Open with" or default-app settings. Android and your phone manufacturer control which categories can have defaults.
+Android and the phone manufacturer control default-app roles and which factory apps may be disabled or uninstalled. A regular third-party APK cannot silently remove protected system apps. Install and test a replacement before changing or disabling an existing app.
 
-A regular APK cannot silently uninstall protected factory apps. You can uninstall or disable an old preinstalled app only when Android exposes that option in your phone's App info screen. Do not remove a stock app until the replacement has been installed and tested.
-
-These are debug-signed test builds, not production Play Store releases. For production releases, create and securely store a dedicated signing key.
-
-All app data is local unless an app explicitly opens another Android app or service. No SwapHub catalogue account is required.
+These are debug-signed test builds, not production Play Store releases. Production distribution requires a securely stored signing key and device testing.
