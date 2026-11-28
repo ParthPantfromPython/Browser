@@ -15,4 +15,9 @@ android {
         buildConfigField("String", "SUPABASE_KEY", "\"sb_publishable_fo67VmtcDzQ0xCppsYrROg_zxO3Pw7X\"")
     }
     buildFeatures { buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
 }
