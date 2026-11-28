@@ -1,4 +1,4 @@
-name: SwapApps Flagship Android APKs
+name: Android Apps
 on:
   push:
     branches: [main]
@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build flagship replacement apps
+      - name: Build Android apps
         working-directory: swaphub
         run: |
           gradle --no-daemon --stacktrace \
@@ -34,13 +34,13 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p apk-output
-          cp swaphub/camera/build/outputs/apk/debug/camera-debug.apk apk-output/Swap-Camera.apk
-          cp swaphub/calculator/build/outputs/apk/debug/calculator-debug.apk apk-output/Swap-Calculator.apk
-          cp swaphub/browser/build/outputs/apk/debug/browser-debug.apk apk-output/Swap-Browser.apk
+          cp swaphub/camera/build/outputs/apk/debug/camera-debug.apk apk-output/Camera.apk
+          cp swaphub/calculator/build/outputs/apk/debug/calculator-debug.apk apk-output/Calculator.apk
+          cp swaphub/browser/build/outputs/apk/debug/browser-debug.apk apk-output/Browser.apk
           ls -lh apk-output
       - uses: actions/upload-artifact@v4
         with:
-          name: swapapps-flagship-android
+          name: Android-Apps
           path: apk-output/*.apk
           if-no-files-found: error
           retention-days: 30
