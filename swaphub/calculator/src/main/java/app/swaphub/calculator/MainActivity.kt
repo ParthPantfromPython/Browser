@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONArray
 import java.math.BigDecimal
+import kotlin.math.*
 
 class MainActivity : Activity() {
     private var expression = ""
