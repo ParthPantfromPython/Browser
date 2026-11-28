@@ -69,7 +69,7 @@ class MainActivity : Activity() {
             setHintTextColor(Color.parseColor(MUTED))
             setTextColor(Color.parseColor(WHITE))
             textSize = 15f
-            singleLine = true
+            isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = rounded(PANEL)
