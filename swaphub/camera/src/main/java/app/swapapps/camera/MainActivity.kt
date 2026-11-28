@@ -62,6 +62,9 @@ class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) startCamera() else Toast.makeText(this, "Camera permission is required to take photos.", Toast.LENGTH_LONG).show()
     }
+    private val audioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        beginVideoRecording(granted)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -261,6 +264,8 @@ class MainActivity : ComponentActivity() {
         modeLabel.text = "$mode MODE"
         flashButton.isEnabled = mode != "VIDEO" && !front
         flashButton.alpha = if (flashButton.isEnabled) 1f else .4f
+        timerButton.isEnabled = mode != "VIDEO"
+        timerButton.alpha = if (timerButton.isEnabled) 1f else .4f
         startCamera()
     }
 
@@ -277,6 +282,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startVideo() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            beginVideoRecording(true)
+        } else {
+            audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun beginVideoRecording(withAudio: Boolean) {
         val vc = videoCapture ?: return
         val name = "Video_" + System.currentTimeMillis() + ".mp4"
         val values = ContentValues().apply {
@@ -286,7 +299,9 @@ class MainActivity : ComponentActivity() {
         }
         val output = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             .setContentValues(values).build()
-        recording = vc.output.prepareRecording(this, output).start(ContextCompat.getMainExecutor(this)) { event ->
+        var pending = vc.output.prepareRecording(this, output)
+        if (withAudio) pending = pending.withAudioEnabled()
+        recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
             if (event is VideoRecordEvent.Finalize) {
                 recording = null
                 shutter.alpha = 1f
@@ -295,7 +310,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         shutter.alpha = .55f
-        Toast.makeText(this, "Recording… tap the shutter to stop", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, if (withAudio) "Recording with sound… tap shutter to stop" else "Recording without sound… tap shutter to stop", Toast.LENGTH_SHORT).show()
     }
 
     private fun stopVideo() { recording?.stop(); recording = null }
