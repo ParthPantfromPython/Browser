@@ -115,7 +115,7 @@ class MainActivity : Activity() {
             textSize = 14f
             setTextColor(ink)
             setHintTextColor(Color.rgb(157, 160, 175))
-            singleLine = true
+            isSingleLine = true
             background = shape(Color.WHITE, 16, Color.rgb(232, 233, 240))
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
@@ -233,7 +233,7 @@ class MainActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(ink)
             setHintTextColor(Color.rgb(177, 179, 191))
-            singleLine = true
+            isSingleLine = true
             background = null
             setPadding(0, dp(5), 0, dp(12))
             setText(current!!.title)
