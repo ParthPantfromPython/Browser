@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(text("SWAP  /  CALCULATOR", 12f, purple, true))
+        brand.addView(text("CALCULATOR", 12f, purple, true))
         brand.addView(text("Simple maths. Clear answers.", 12f, muted))
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(chip("History") { showHistory() })
