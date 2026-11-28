@@ -1,46 +1,327 @@
 package app.swaphub.calculator
+
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.widget.*
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import java.math.BigDecimal
+
 class MainActivity : Activity() {
-    private lateinit var a: EditText
-    private lateinit var b: EditText
-    private lateinit var result: TextView
+    private var expression = ""
+    private lateinit var expressionView: TextView
+    private lateinit var resultView: TextView
+    private lateinit var historyView: TextView
+    private val history = mutableListOf<String>()
+    private val page = Color.rgb(246, 247, 252)
+    private val ink = Color.rgb(31, 35, 52)
+    private val muted = Color.rgb(126, 130, 148)
+    private val purple = Color.rgb(99, 87, 224)
+    private val prefs by lazy { getSharedPreferences("swap_calc_v2", MODE_PRIVATE) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor=Color.rgb(11,16,32); window.navigationBarColor=Color.rgb(11,16,32)
-        val root=LinearLayout(this).apply { orientation=1; setPadding(22,28,22,22); setBackgroundColor(Color.rgb(11,16,32)) }
-        root.addView(TextView(this).apply { text="SWAPHUB / CALCULATOR"; textSize=12f; setTextColor(Color.rgb(165,243,108)) })
-        root.addView(TextView(this).apply { text="The numbers\nare yours."; textSize=29f; setTextColor(Color.WHITE); setPadding(0,16,0,8) })
-        a=field("First number"); b=field("Second number")
-        root.addView(a,params()); root.addView(b,params())
-        result=TextView(this).apply { text="Result appears here"; textSize=22f; setTextColor(Color.WHITE); gravity=Gravity.CENTER; background=rounded(); setPadding(12,22,12,22) }
-        root.addView(result,LinearLayout.LayoutParams(-1,-2).apply { topMargin=18; bottomMargin=12 })
-        val row=LinearLayout(this).apply { orientation=0 }
-        listOf("+","−","×","÷").forEach { op ->
-            row.addView(Button(this).apply {
-                text=op; textSize=20f; isAllCaps=false; setOnClickListener { calculate(op) }
-            },LinearLayout.LayoutParams(0,54,1f).apply { marginEnd=5 })
+        window.statusBarColor = page
+        window.navigationBarColor = page
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        loadHistory()
+        buildScreen()
+        refresh()
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun shape(color: Int, radius: Int = 18, stroke: Int = 0) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        if (stroke != 0) setStroke(dp(1), stroke)
+    }
+
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        includeFontPadding = true
+    }
+
+    private fun buildScreen() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(15), dp(18), dp(13))
+            setBackgroundColor(page)
         }
-        root.addView(row)
-        root.addView(TextView(this).apply { text="Calculations happen locally on your phone."; textSize=12f; setTextColor(Color.LTGRAY); setPadding(0,18,0,0) })
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(text("SWAP  /  CALCULATOR", 12f, purple, true))
+        brand.addView(text("Simple maths. Clear answers.", 12f, muted))
+        top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(chip("History") { showHistory() })
+        root.addView(top)
+
+        val display = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.BOTTOM or Gravity.END
+            background = shape(Color.WHITE, 26, Color.rgb(233, 234, 242))
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+        }
+        expressionView = text(" ", 18f, muted).apply {
+            gravity = Gravity.END
+            maxLines = 2
+        }
+        resultView = text("0", 40f, ink, true).apply {
+            gravity = Gravity.END
+            maxLines = 1
+            setOnClickListener { copyResult() }
+            setOnLongClickListener { copyResult(); true }
+        }
+        display.addView(expressionView)
+        display.addView(resultView, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
+        display.addView(text("TAP ANSWER TO COPY", 9f, muted, true).apply {
+            gravity = Gravity.END
+            setPadding(0, dp(5), 0, 0)
+        })
+        root.addView(display, LinearLayout.LayoutParams(-1, 0, 1f).apply {
+            topMargin = dp(18)
+            bottomMargin = dp(15)
+        })
+
+        val keys = listOf(
+            listOf("AC", "DEL", "%", "÷"),
+            listOf("7", "8", "9", "×"),
+            listOf("4", "5", "6", "−"),
+            listOf("1", "2", "3", "+"),
+            listOf("±", "0", ".", "=")
+        )
+        keys.forEach { rowKeys ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            rowKeys.forEach { key ->
+                val view = keyView(key)
+                row.addView(view, LinearLayout.LayoutParams(0, 0, 1f).apply {
+                    height = dp(61)
+                    marginEnd = dp(5)
+                    bottomMargin = dp(8)
+                })
+            }
+            root.addView(row, LinearLayout.LayoutParams(-1, dp(69)))
+        }
+
+        historyView = text("Your calculations stay on this phone.", 11f, muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, 0)
+        }
+        root.addView(historyView)
         setContentView(root)
     }
-    private fun field(h:String)=EditText(this).apply {
-        hint=h; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize=17f
-        inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
-        setPadding(16,12,16,12); background=rounded()
+
+    private fun chip(value: String, onClick: () -> Unit) = TextView(this).apply {
+        text = value
+        textSize = 12f
+        setTypeface(typeface, Typeface.BOLD)
+        gravity = Gravity.CENTER
+        setTextColor(purple)
+        background = shape(Color.rgb(237, 236, 255), 14)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        setOnClickListener { onClick() }
     }
-    private fun params()=LinearLayout.LayoutParams(-1,54).apply { topMargin=16 }
-    private fun calculate(op:String) {
-        val x=a.text.toString().toDoubleOrNull(); val y=b.text.toString().toDoubleOrNull()
-        if(x==null||y==null) { result.text="Enter two valid numbers"; return }
-        if(op=="÷"&&y==0.0) { result.text="Cannot divide by zero"; return }
-        val value=when(op) { "+"->x+y; "−"->x-y; "×"->x*y; else->x/y }
-        result.text=if(value.isFinite()) value.toString().removeSuffix(".0") else "Result too large"
+
+    private fun keyView(key: String): TextView {
+        val operator = key in listOf("÷", "×", "−", "+", "%")
+        val special = key in listOf("AC", "DEL", "±")
+        val fill = when {
+            key == "=" -> purple
+            operator -> Color.rgb(232, 230, 255)
+            special -> Color.rgb(255, 237, 235)
+            else -> Color.WHITE
+        }
+        val fore = when {
+            key == "=" -> Color.WHITE
+            operator -> purple
+            special -> Color.rgb(194, 89, 85)
+            else -> ink
+        }
+        return TextView(this).apply {
+            text = key
+            textSize = if (key.length > 2) 14f else 20f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(fore)
+            background = shape(fill, 18)
+            elevation = dp(1).toFloat()
+            setOnClickListener { press(key) }
+        }
     }
-    private fun rounded()=GradientDrawable().apply { setColor(Color.rgb(21,31,50)); cornerRadius=18f }
+
+    private fun press(key: String) {
+        when (key) {
+            "AC" -> expression = ""
+            "DEL" -> if (expression.isNotEmpty()) expression = expression.dropLast(1)
+            "=" -> {
+                val result = try { Parser(expression).parse() } catch (_: Exception) { null }
+                if (result == null || !result.isFinite()) {
+                    resultView.text = "Check expression"
+                    return
+                }
+                val answer = format(result)
+                if (expression.isNotBlank()) {
+                    history.add(0, expression + " = " + answer)
+                    while (history.size > 12) history.removeAt(history.lastIndex)
+                    saveHistory()
+                }
+                expression = answer
+            }
+            "±" -> toggleSign()
+            "%" -> if (expression.lastOrNull()?.isDigit() == true || expression.lastOrNull() == '.') expression += "%"
+            "." -> {
+                val tail = expression.takeLastWhile { it.isDigit() || it == '.' }
+                if (!tail.contains('.')) expression += if (tail.isEmpty()) "0." else "."
+            }
+            "÷", "×", "+", "−" -> appendOperator(key)
+            else -> {
+                if (expression == "0") expression = key else expression += key
+            }
+        }
+        refresh()
+    }
+
+    private fun appendOperator(op: String) {
+        if (expression.isEmpty()) {
+            if (op == "−") expression = op
+            return
+        }
+        if (expression.last() in listOf('+', '−', '×', '÷', '%')) {
+            expression = expression.dropLast(1) + op
+        } else expression += op
+    }
+
+    private fun toggleSign() {
+        if (expression.isBlank()) { expression = "−"; return }
+        var start = expression.length
+        while (start > 0 && (expression[start - 1].isDigit() || expression[start - 1] == '.')) start--
+        if (start == expression.length) return
+        val prefix = expression.substring(0, start)
+        val value = expression.substring(start)
+        expression = if (prefix.endsWith("−") && (prefix.length == 1 || prefix[prefix.length - 2] in listOf('+', '−', '×', '÷'))) {
+            prefix.dropLast(1) + value
+        } else prefix + "−" + value
+    }
+
+    private fun refresh() {
+        expressionView.text = expression.ifBlank { " " }
+        val preview = if (expression.isBlank()) null else try { Parser(expression).parse() } catch (_: Exception) { null }
+        resultView.text = if (expression.isBlank()) "0" else if (preview != null && preview.isFinite()) format(preview) else " "
+        historyView.text = if (history.isEmpty()) "Your calculations stay on this phone." else "RECENT  •  " + history.first().take(28)
+    }
+
+    private fun format(value: Double): String {
+        if (!value.isFinite()) return "Error"
+        return try {
+            BigDecimal.valueOf(value).stripTrailingZeros().toPlainString().take(18)
+        } catch (_: Exception) { value.toString() }
+    }
+
+    private fun copyResult() {
+        val value = resultView.text.toString()
+        if (value.isBlank() || value == "0" || value == "Check expression") return
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Calculator result", value))
+        android.widget.Toast.makeText(this, "Answer copied", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showHistory() {
+        if (history.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Recent calculations").setMessage("Your recent answers will appear here.").setPositiveButton("Close", null).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Recent calculations")
+            .setItems(history.toTypedArray()) { _, which ->
+                val entry = history[which]
+                val answer = entry.substringAfterLast(" = ")
+                expression = answer
+                refresh()
+            }
+            .setNeutralButton("Clear") { _, _ -> history.clear(); saveHistory(); refresh() }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun loadHistory() {
+        history.clear()
+        try {
+            val a = JSONArray(prefs.getString("history", "[]") ?: "[]")
+            for (i in 0 until a.length()) history.add(a.getString(i))
+        } catch (_: Exception) { history.clear() }
+    }
+
+    private fun saveHistory() {
+        val a = JSONArray()
+        history.forEach { a.put(it) }
+        prefs.edit().putString("history", a.toString()).apply()
+    }
+
+    private class Parser(private val source: String) {
+        private var index = 0
+        fun parse(): Double {
+            val result = expression()
+            skipSpaces()
+            if (index != source.length) throw IllegalArgumentException("Unexpected input")
+            return result
+        }
+        private fun expression(): Double {
+            var value = term()
+            while (true) {
+                skipSpaces()
+                value = when (peek()) {
+                    '+' -> { index++; value + term() }
+                    '−', '-' -> { index++; value - term() }
+                    else -> return value
+                }
+            }
+        }
+        private fun term(): Double {
+            var value = factor()
+            while (true) {
+                skipSpaces()
+                value = when (peek()) {
+                    '×', '*' -> { index++; value * factor() }
+                    '÷', '/' -> {
+                        index++
+                        val divisor = factor()
+                        if (divisor == 0.0) throw ArithmeticException("Divide by zero")
+                        value / divisor
+                    }
+                    else -> return value
+                }
+            }
+        }
+        private fun factor(): Double {
+            skipSpaces()
+            when (peek()) {
+                '+' -> { index++; return factor() }
+                '−', '-' -> { index++; return -factor() }
+            }
+            val start = index
+            var dots = 0
+            while (index < source.length && (source[index].isDigit() || source[index] == '.')) {
+                if (source[index] == '.') dots++
+                if (dots > 1) throw IllegalArgumentException("Invalid decimal")
+                index++
+            }
+            if (start == index) throw IllegalArgumentException("Number expected")
+            var number = source.substring(start, index).toDouble()
+            if (peek() == '%') { index++; number /= 100.0 }
+            return number
+        }
+        private fun peek(): Char? = if (index < source.length) source[index] else null
+        private fun skipSpaces() { while (index < source.length && source[index].isWhitespace()) index++ }
+    }
 }
