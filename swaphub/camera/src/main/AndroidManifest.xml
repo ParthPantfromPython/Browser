@@ -2,8 +2,8 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="true"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <application
-        android:label="Swap Camera"
-        android:icon="@drawable/ic_swap_camera"
+        android:label="Camera"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@style/SwapTheme"
         android:allowBackup="false">
         <activity
