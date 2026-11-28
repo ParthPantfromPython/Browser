@@ -1,4 +1,4 @@
-name: SwapApps Android APKs
+name: SwapApps Flagship Android APKs
 on:
   push:
     branches: [main]
@@ -24,35 +24,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build all standalone replacement APKs
+      - name: Build flagship replacement apps
         working-directory: swaphub
         run: |
           gradle --no-daemon --stacktrace \
-            :browser:assembleDebug \
-            :gallery:assembleDebug \
-            :music:assembleDebug \
             :notes:assembleDebug \
             :calculator:assembleDebug \
-            :files:assembleDebug \
-            :calendar:assembleDebug \
-            :clock:assembleDebug \
-            :camera:assembleDebug
+            :browser:assembleDebug
       - name: Collect APKs
         run: |
           mkdir -p apk-output
-          cp swaphub/browser/build/outputs/apk/debug/browser-debug.apk apk-output/Swap-Browser.apk
-          cp swaphub/gallery/build/outputs/apk/debug/gallery-debug.apk apk-output/Swap-Gallery.apk
-          cp swaphub/music/build/outputs/apk/debug/music-debug.apk apk-output/Swap-Music.apk
           cp swaphub/notes/build/outputs/apk/debug/notes-debug.apk apk-output/Swap-Notes.apk
           cp swaphub/calculator/build/outputs/apk/debug/calculator-debug.apk apk-output/Swap-Calculator.apk
-          cp swaphub/files/build/outputs/apk/debug/files-debug.apk apk-output/Swap-Files.apk
-          cp swaphub/calendar/build/outputs/apk/debug/calendar-debug.apk apk-output/Swap-Calendar.apk
-          cp swaphub/clock/build/outputs/apk/debug/clock-debug.apk apk-output/Swap-Clock.apk
-          cp swaphub/camera/build/outputs/apk/debug/camera-debug.apk apk-output/Swap-Camera.apk
+          cp swaphub/browser/build/outputs/apk/debug/browser-debug.apk apk-output/Swap-Browser.apk
           ls -lh apk-output
       - uses: actions/upload-artifact@v4
         with:
-          name: swapapps-android-debug
+          name: swapapps-flagship-android
           path: apk-output/*.apk
           if-no-files-found: error
           retention-days: 30
