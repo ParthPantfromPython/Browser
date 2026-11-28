@@ -1,2 +1,11 @@
-<resources><style name="SwapTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-<item name="android:colorAccent">#A5F36C</item><item name="android:statusBarColor">#0B1020</item><item name="android:navigationBarColor">#0B1020</item><item name="android:windowLightStatusBar">false</item></style></resources>
+<resources>
+    <style name="SwapTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#6357E0</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">#F6F7FC</item>
+        <item name="android:navigationBarColor">#F6F7FC</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>
