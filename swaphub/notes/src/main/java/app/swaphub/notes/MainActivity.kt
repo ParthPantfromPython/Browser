@@ -94,7 +94,7 @@ class MainActivity : Activity() {
         top.addView(action("+  New note", true) { openEditor(null) })
         root.addView(top)
 
-        val scroll = ScrollView(this).apply { fillViewport = true; clipToPadding = false }
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(20), 0, dp(18))
