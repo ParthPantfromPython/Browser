@@ -95,6 +95,7 @@ class MainActivity : Activity() {
         })
 
         val keys = listOf(
+            listOf("(", ")", "π", "x²"),
             listOf("AC", "DEL", "%", "÷"),
             listOf("7", "8", "9", "×"),
             listOf("4", "5", "6", "−"),
@@ -179,6 +180,10 @@ class MainActivity : Activity() {
                 expression = answer
             }
             "±" -> toggleSign()
+            "(" -> expression += "("
+            ")" -> if (expression.count { it == '(' } > expression.count { it == ')' } && (expression.lastOrNull()?.isDigit() == true || expression.lastOrNull() == ')')) expression += ")"
+            "π" -> expression += "3.141592653589793"
+            "x²" -> if (expression.isNotBlank()) expression = "($expression)×($expression)"
             "%" -> if (expression.lastOrNull()?.isDigit() == true || expression.lastOrNull() == '.') expression += "%"
             "." -> {
                 val tail = expression.takeLastWhile { it.isDigit() || it == '.' }
@@ -306,6 +311,7 @@ class MainActivity : Activity() {
         private fun factor(): Double {
             skipSpaces()
             when (peek()) {
+                '(' -> { index++; val nested = expression(); skipSpaces(); if (peek() != ')') throw IllegalArgumentException("Missing closing bracket"); index++; return nested }
                 '+' -> { index++; return factor() }
                 '−', '-' -> { index++; return -factor() }
             }
