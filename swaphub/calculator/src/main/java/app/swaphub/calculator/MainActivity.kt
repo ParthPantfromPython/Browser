@@ -27,9 +27,7 @@ class MainActivity : Activity() {
     private lateinit var historyView: TextView
     private val history = mutableListOf<String>()
     private var memory = 0.0
-    private var scientificMode = false
     private var angleDegrees = true
-    private lateinit var scientificPanel: LinearLayout
     private lateinit var angleButton: TextView
     private val page = Color.rgb(246, 247, 252)
     private val ink = Color.rgb(31, 35, 52)
@@ -75,10 +73,10 @@ class MainActivity : Activity() {
         brand.addView(text("CALCULATOR", 12f, purple, true))
         brand.addView(text("Simple maths. Clear answers.", 12f, muted))
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(chip(if (angleDegrees) "DEG" else "RAD") { angleDegrees = !angleDegrees; prefs.edit().putBoolean("degrees", angleDegrees).apply(); angleButton.text = if (angleDegrees) "DEG" else "RAD"; refresh() }.also { angleButton = it })
         top.addView(chip("History") { showHistory() })
         top.addView(chip("Graph") { startActivity(android.content.Intent(this, GraphActivity::class.java)) })
-        top.addView(chip("Sci") { scientificMode = !scientificMode; scientificPanel.visibility = if (scientificMode) View.VISIBLE else View.GONE })
+        top.addView(chip("Scientific") { startActivity(android.content.Intent(this, ScientificActivity::class.java)) })
+        top.addView(chip("% Tools") { startActivity(android.content.Intent(this, PercentageActivity::class.java)) })
         root.addView(top)
 
         val display = LinearLayout(this).apply {
@@ -113,15 +111,6 @@ class MainActivity : Activity() {
             memoryRow.addView(chip(key) { memoryPress(key) }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
         }
         root.addView(memoryRow, LinearLayout.LayoutParams(-1, dp(48)))
-        scientificPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        listOf(listOf("sin", "cos", "tan", "asin", "acos"), listOf("atan", "√", "∛", "ln", "log"), listOf("abs", "exp", "floor", "ceil", "xʸ"), listOf("x³", "10ˣ", "e", "1/x", "!", "π")).forEach { scienceKeys ->
-            val scienceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            scienceKeys.forEach { key ->
-                scienceRow.addView(keyView(key), LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(5); bottomMargin = dp(5) })
-            }
-            scientificPanel.addView(scienceRow)
-        }
-        root.addView(scientificPanel, LinearLayout.LayoutParams(-1, -2))
         val keys = listOf(
             listOf("(", ")", "π", "x²"),
             listOf("AC", "DEL", "%", "÷"),
@@ -149,6 +138,9 @@ class MainActivity : Activity() {
         }
         root.addView(historyView)
         setContentView(root)
+        root.alpha = 0f
+        root.translationY = dp(14).toFloat()
+        root.animate().alpha(1f).translationY(0f).setDuration(360).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
     private fun chip(value: String, onClick: () -> Unit) = TextView(this).apply {
@@ -159,6 +151,7 @@ class MainActivity : Activity() {
         setTextColor(purple)
         background = shape(Color.rgb(237, 236, 255), 14)
         setPadding(dp(16), dp(10), dp(16), dp(10))
+        setOnTouchListener { view, event -> when (event.action) { android.view.MotionEvent.ACTION_DOWN -> view.animate().scaleX(.96f).scaleY(.96f).setDuration(75).start(); android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> view.animate().scaleX(1f).scaleY(1f).setDuration(125).start() }; false }
         setOnClickListener { onClick() }
     }
 
@@ -185,6 +178,7 @@ class MainActivity : Activity() {
             setTextColor(fore)
             background = shape(fill, 18)
             elevation = dp(1).toFloat()
+            setOnTouchListener { view, event -> when (event.action) { android.view.MotionEvent.ACTION_DOWN -> view.animate().scaleX(.94f).scaleY(.94f).setDuration(65).start(); android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> view.animate().scaleX(1f).scaleY(1f).setDuration(130).start() }; false }
             setOnClickListener { press(key) }
         }
     }
