@@ -274,7 +274,14 @@ class MainActivity : ComponentActivity() {
             v.setTextColor(if (selected) 0xFFB8F48A.toInt() else Color.WHITE)
             v.background = rounded(if (selected) 0x553D6330 else 0x55333333, 20)
         }
-        modeLabel.text = "$mode MODE"
+        modeLabel.text = when (mode) {
+            "BURST" -> "BURST MODE  •  5 SHOTS"
+            "PRO" -> "PRO PRESET  •  EXPOSURE + ZOOM"
+            "DOCUMENT" -> "DOCUMENT PRESET  •  HIGH DETAIL"
+            "NIGHT" -> "NIGHT PRESET  •  QUALITY CAPTURE"
+            "PORTRAIT" -> "PORTRAIT PRESET  •  QUALITY CAPTURE"
+            else -> "$mode MODE"
+        }
         flashButton.isEnabled = mode != "VIDEO" && !front
         flashButton.alpha = if (flashButton.isEnabled) 1f else .4f
         timerButton.isEnabled = mode != "VIDEO"
@@ -363,7 +370,7 @@ class MainActivity : ComponentActivity() {
             val delay = timerSeconds * 1000L
             Toast.makeText(this, "Taking photo in ${timerSeconds}s…", Toast.LENGTH_SHORT).show()
             shutter.isEnabled = false
-            handler.postDelayed({ shutter.isEnabled = true; capturePhotoNow(imageCapture) }, delay)
+            handler.postDelayed({ capturePhotoNow(imageCapture, if (cameraMode == "BURST") 5 else 1) }, delay)
             return
         }
         capturePhotoNow(imageCapture, if (cameraMode == "BURST") 5 else 1)
