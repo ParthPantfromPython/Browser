@@ -43,6 +43,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = page
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         loadHistory()
+        angleDegrees = prefs.getBoolean("degrees", true)
         memory = java.lang.Double.longBitsToDouble(prefs.getLong("memory", 0L))
         buildScreen()
         refresh()
