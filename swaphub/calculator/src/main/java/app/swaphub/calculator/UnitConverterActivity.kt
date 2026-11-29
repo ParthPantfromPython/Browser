@@ -25,7 +25,7 @@ import java.util.Locale
 import kotlin.math.pow
 
 class UnitConverterActivity : Activity() {
-    private data class MeasureMeasureUnit(val name: String, val factor: Double = 1.0)
+    private data class MeasureUnit(val name: String, val factor: Double = 1.0)
     private data class Category(val name: String, val units: List<MeasureUnit>)
 
     private val categories = listOf(
