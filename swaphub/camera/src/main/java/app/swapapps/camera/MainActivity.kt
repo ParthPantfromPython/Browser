@@ -10,6 +10,8 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
+import android.view.MotionEvent
+import java.util.concurrent.TimeUnit
 import android.view.View
 import android.view.ScaleGestureDetector
 import android.os.Handler
@@ -33,6 +35,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -102,7 +105,17 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         })
-        previewView.setOnTouchListener { _, event -> pinchZoom.onTouchEvent(event); true }
+        previewView.setOnTouchListener { _, event ->
+            pinchZoom.onTouchEvent(event)
+            if (event.action == MotionEvent.ACTION_UP && !pinchZoom.isInProgress) {
+                val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
+                val focusAction = FocusMeteringAction.Builder(point)
+                    .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                    .build()
+                camera?.cameraControl?.startFocusAndMetering(focusAction)
+            }
+            true
+        }
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -136,7 +149,7 @@ class MainActivity : ComponentActivity() {
         }
         val modeScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf("PHOTO", "VIDEO", "PORTRAIT", "NIGHT", "PRO", "DOCUMENT").forEach { mode ->
+        listOf("PHOTO", "VIDEO", "PORTRAIT", "NIGHT", "PRO", "DOCUMENT", "BURST").forEach { mode ->
             modeRow.addView(label(mode, 10f, if (mode == cameraMode) 0xFFB8F48A.toInt() else Color.WHITE, true).apply {
                 setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(if (mode == cameraMode) 0x553D6330 else 0x55333333, 20)
                 setOnClickListener { selectMode(mode, modeRow) }
@@ -353,13 +366,13 @@ class MainActivity : ComponentActivity() {
             handler.postDelayed({ shutter.isEnabled = true; capturePhotoNow(imageCapture) }, delay)
             return
         }
-        capturePhotoNow(imageCapture)
+        capturePhotoNow(imageCapture, if (cameraMode == "BURST") 5 else 1)
     }
 
-    private fun capturePhotoNow(imageCapture: ImageCapture) {
+    private fun capturePhotoNow(imageCapture: ImageCapture, burstRemaining: Int = 1) {
         shutter.isEnabled = false
         shutter.alpha = 0.55f
-        val name = "Camera_" + System.currentTimeMillis() + ".jpg"
+        val name = "Camera_" + System.currentTimeMillis() + "_" + burstRemaining + ".jpg"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
@@ -370,9 +383,13 @@ class MainActivity : ComponentActivity() {
         ).build()
         imageCapture.takePicture(output, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                shutter.isEnabled = true
-                shutter.alpha = 1f
-                Toast.makeText(this@MainActivity, "Photo saved to your gallery ✓", Toast.LENGTH_SHORT).show()
+                if (burstRemaining > 1) {
+                    handler.postDelayed({ capturePhotoNow(imageCapture, burstRemaining - 1) }, 220)
+                } else {
+                    shutter.isEnabled = true
+                    shutter.alpha = 1f
+                    Toast.makeText(this@MainActivity, if (cameraMode == "BURST") "5 burst photos saved ✓" else "Photo saved to your gallery ✓", Toast.LENGTH_SHORT).show()
+                }
             }
             override fun onError(error: ImageCaptureException) {
                 shutter.isEnabled = true
