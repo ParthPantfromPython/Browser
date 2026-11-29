@@ -109,7 +109,7 @@ class MainActivity : Activity() {
         }
         root.addView(memoryRow, LinearLayout.LayoutParams(-1, dp(48)))
         scientificPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        listOf(listOf("sin", "cos", "tan", "asin", "acos"), listOf("atan", "√", "∛", "ln", "log"), listOf("abs", "xʸ", "x³", "10ˣ", "e"), listOf("1/x", "!", "π", "eˣ", " ")).forEach { scienceKeys ->
+        listOf(listOf("sin", "cos", "tan", "asin", "acos"), listOf("atan", "√", "∛", "ln", "log"), listOf("abs", "xʸ", "x³", "10ˣ", "e"), listOf("1/x", "!", "π")).forEach { scienceKeys ->
             val scienceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             scienceKeys.forEach { key ->
                 scienceRow.addView(keyView(key), LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(5); bottomMargin = dp(5) })
