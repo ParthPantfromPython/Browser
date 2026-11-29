@@ -21,6 +21,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.text.DecimalFormat
 import java.util.Locale
+import kotlin.math.pow
 
 class UnitConverterActivity : Activity() {
     private data class Unit(val name: String, val factor: Double = 1.0)
