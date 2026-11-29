@@ -1,6 +1,7 @@
 package app.swaphub.calculator
 import android.app.Activity
 import android.graphics.*
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.*
 import android.widget.*
@@ -37,8 +38,8 @@ class GraphActivity:Activity(){
   override fun onSizeChanged(w:Int,h:Int,ow:Int,oh:Int){if(ox==0f){ox=w/2f;oy=h/2f}}
   override fun onDraw(c:Canvas){super.onDraw(c);c.drawColor(Color.WHITE);var xx=ox%scale;while(xx<width){c.drawLine(xx,0f,xx,height.toFloat(),grid);xx+=scale};xx=ox%scale-scale;while(xx>0){c.drawLine(xx,0f,xx,height.toFloat(),grid);xx-=scale};var yy=oy%scale;while(yy<height){c.drawLine(0f,yy,width.toFloat(),yy,grid);yy+=scale};yy=oy%scale-scale;while(yy>0){c.drawLine(0f,yy,width.toFloat(),yy,grid);yy-=scale};c.drawLine(0f,oy,width.toFloat(),oy,axes);c.drawLine(ox,0f,ox,height.toFloat(),axes)
    for(n in -20..20){val px=ox+n*scale;val py=oy-n*scale;if(px in 0f..width.toFloat())c.drawText(n.toString(),px+3,oy+dp(13),labels);if(n!=0&&py in 0f..height.toFloat())c.drawText(n.toString(),ox+dp(4),py-3,labels)}
-   formulas.forEachIndexed{idx,e->if(e.isNotBlank()){curve.color=colors[idx%colors.size];val p=Path();var start=false;for(px in 0..width step 2){val xv=(px-ox)/scale;val v=try{Eval(e,xv,degrees).parse()}catch(_:Exception){Double.NaN};val py=oy-(v*scale).toFloat();if(v.isFinite()&&py.isFinite()&&abs(py)<height*4){if(!start){p.moveTo(px.toFloat(),py);start=true}else p.lineTo(px.toFloat(),py)}else start=false};c.drawPath(p,curve)}}
-   traceX?.let{tx->val px=ox+tx*scale;c.drawLine(px,0f,px,height.toFloat(),axes);c.drawText("x="+("%.2f".format(tx)),dp(8).toFloat(),dp(18).toFloat(),labels);formulas.forEachIndexed{i,e->try{val v=Eval(e,tx,degrees).parse();if(v.isFinite())c.drawCircle(px,oy-(v*scale).toFloat(),dp(4).toFloat(),Paint(3).apply{color=colors[i%colors.size]})}catch(_:Exception){}}}
+   formulas.forEachIndexed{idx,e->if(e.isNotBlank()){curve.color=colors[idx%colors.size];val p=Path();var start=false;for(px in 0..width step 2){val xv=(px-ox)/scale;val v=try{Eval(e,xv.toDouble(),degrees).parse()}catch(_:Exception){Double.NaN};val py=oy-(v*scale).toFloat();if(v.isFinite()&&py.isFinite()&&abs(py)<height*4){if(!start){p.moveTo(px.toFloat(),py);start=true}else p.lineTo(px.toFloat(),py)}else start=false};c.drawPath(p,curve)}}
+   traceX?.let{tx->val px=ox+tx*scale;c.drawLine(px,0f,px,height.toFloat(),axes);c.drawText("x="+("%.2f".format(tx)),dp(8).toFloat(),dp(18).toFloat(),labels);formulas.forEachIndexed{i,e->try{val v=Eval(e,tx.toDouble(),degrees).parse();if(v.isFinite())c.drawCircle(px,oy-(v*scale).toFloat(),dp(4).toFloat(),Paint(3).apply{color=colors[i%colors.size]})}catch(_:Exception){}}}
   }
   override fun onTouchEvent(e:MotionEvent):Boolean{pinch.onTouchEvent(e);when(e.actionMasked){MotionEvent.ACTION_DOWN->{lx=e.x;ly=e.y;moving=true;return true};MotionEvent.ACTION_POINTER_DOWN->moving=false;MotionEvent.ACTION_MOVE->{if(e.pointerCount==1&&moving){val dx=e.x-lx;val dy=e.y-ly;if(abs(dx)+abs(dy)>dp(3)){ox+=dx;oy+=dy;lx=e.x;ly=e.y;traceX=null;invalidate()}}};MotionEvent.ACTION_UP->{if(abs(e.x-lx)<dp(5)&&abs(e.y-ly)<dp(5)){traceX=(e.x-ox)/scale;invalidate()};moving=false}};return true}
  }
