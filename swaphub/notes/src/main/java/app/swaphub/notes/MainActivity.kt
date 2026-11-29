@@ -1,6 +1,6 @@
 package app.swaphub.notes
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
@@ -31,7 +31,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private data class Note(val id: String, val title: String, val body: String, val updated: Long, val pinned: Boolean, val color: Int)
 
     private val notes = mutableListOf<Note>()
