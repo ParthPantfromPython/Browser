@@ -417,7 +417,7 @@ class MainActivity : Activity() {
     }
     private fun exportAllNotes(){
         if(notes.isEmpty()){Toast.makeText(this,"There are no notes to export.",Toast.LENGTH_SHORT).show();return}
-        val content=notes.sortedByDescending{it.updated}.joinToString("\\n\\n--------------------\\n\\n"){n->(n.title.ifBlank{"Untitled note"}+"\\n"+n.body)}
+        val content=notes.sortedByDescending{it.updated}.joinToString("\n\n--------------------\n\n"){n->(n.title.ifBlank{"Untitled note"}+"\n"+n.body)}
         val send=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,"Notes backup");putExtra(Intent.EXTRA_TEXT,content)}
         startActivity(Intent.createChooser(send,"Export notes"))
     }
