@@ -74,7 +74,7 @@ class MainActivity : Activity() {
         brand.addView(text("CALCULATOR", 12f, purple, true))
         brand.addView(text("Simple maths. Clear answers.", 12f, muted))
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(chip("DEG") { angleDegrees = !angleDegrees; angleButton.text = if (angleDegrees) "DEG" else "RAD" }.also { angleButton = it })
+        top.addView(chip(if (angleDegrees) "DEG" else "RAD") { angleDegrees = !angleDegrees; prefs.edit().putBoolean("degrees", angleDegrees).apply(); angleButton.text = if (angleDegrees) "DEG" else "RAD"; refresh() }.also { angleButton = it })
         top.addView(chip("History") { showHistory() })
         top.addView(chip("Graph") { startActivity(android.content.Intent(this, GraphActivity::class.java)) })
         top.addView(chip("Sci") { scientificMode = !scientificMode; scientificPanel.visibility = if (scientificMode) View.VISIBLE else View.GONE })
@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         }
         root.addView(memoryRow, LinearLayout.LayoutParams(-1, dp(48)))
         scientificPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        listOf(listOf("sin", "cos", "tan", "asin", "acos"), listOf("atan", "√", "∛", "ln", "log"), listOf("abs", "xʸ", "x³", "10ˣ", "e"), listOf("1/x", "!", "π")).forEach { scienceKeys ->
+        listOf(listOf("sin", "cos", "tan", "asin", "acos"), listOf("atan", "√", "∛", "ln", "log"), listOf("abs", "exp", "floor", "ceil", "xʸ"), listOf("x³", "10ˣ", "e", "1/x", "!", "π")).forEach { scienceKeys ->
             val scienceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             scienceKeys.forEach { key ->
                 scienceRow.addView(keyView(key), LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(5); bottomMargin = dp(5) })
@@ -232,7 +232,7 @@ class MainActivity : Activity() {
             ")" -> if (expression.count { it == '(' } > expression.count { it == ')' } && (expression.lastOrNull()?.isDigit() == true || expression.lastOrNull() == ')')) expression += ")"
             "π" -> expression += "3.141592653589793"
             "e" -> expression += "2.718281828459045"
-            "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "abs" -> expression += key + "("
+            "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "abs", "exp", "floor", "ceil" -> expression += key + "("
             "√" -> expression += "sqrt("
             "∛" -> expression += "cbrt("
             "xʸ" -> expression += "^"
@@ -362,16 +362,16 @@ class MainActivity : Activity() {
             }
         }
         private fun power(): Double {
-            val base = unary()
+            val base = postfix()
             skipSpaces()
-            return if (peek() == '^') { index++; Math.pow(base, power()) } else base
+            return if (peek() == '^') { index++; Math.pow(base, unary()) } else base
         }
         private fun unary(): Double {
             skipSpaces()
             return when (peek()) {
                 '+' -> { index++; unary() }
                 '−', '-' -> { index++; -unary() }
-                else -> postfix()
+                else -> power()
             }
         }
         private fun postfix(): Double {
@@ -406,6 +406,9 @@ class MainActivity : Activity() {
                 while (peek()?.isLetter() == true) index++
                 val name = source.substring(start, index).lowercase()
                 if (name == "e") return Math.E
+                if (name == "pi") return Math.PI
+                if (name == "tau") return Math.PI * 2.0
+                if (name == "phi") return (1.0 + sqrt(5.0)) / 2.0
                 skipSpaces()
                 if (peek() != '(') throw IllegalArgumentException("Function needs brackets")
                 index++
@@ -426,6 +429,9 @@ class MainActivity : Activity() {
                     "cbrt" -> cbrt(arg)
                     "ln" -> ln(arg)
                     "log" -> log10(arg)
+                    "exp" -> exp(arg)
+                    "floor" -> floor(arg)
+                    "ceil" -> ceil(arg)
                     else -> throw IllegalArgumentException("Unknown function")
                 }
             }
