@@ -45,9 +45,9 @@ class GraphActivity:Activity(){
  }
  private class Eval(private val s:String,private val x:Double,private val deg:Boolean){var i=0;fun ws(){while(i<s.length&&s[i].isWhitespace())i++};fun p()=if(i<s.length)s[i] else '\u0000';fun parse():Double{val v=expr();ws();if(i<s.length)throw IllegalArgumentException();return v}
   fun expr():Double{var v=term();while(true){ws();when(p()){ '+'->{i++;v+=term()};'-'->{i++;v-=term()};else->return v}}}
-  fun term():Double{var v=power();while(true){ws();when(p()){ '*'->{i++;v*=power()};'/'->{i++;val d=power();if(d==0.0)throw ArithmeticException();v/=d};else->return v}}}
-  fun power():Double{val v=unary();ws();return if(p()=='^'){i++;v.pow(power())}else v}
-  fun unary():Double{ws();return when(p()){ '+'->{i++;unary()};'-'->{i++;-unary()};else->primary()}}
+  fun term():Double{var v=unary();while(true){ws();when(p()){ '*'->{i++;v*=unary()};'/'->{i++;val d=unary();if(d==0.0)throw ArithmeticException();v/=d};'(',in 'a'..'z',in 'A'..'Z'->v*=unary();else->return v}}}
+  fun power():Double{val v=primary();ws();return if(p()=='^'){i++;v.pow(unary())}else v}
+  fun unary():Double{ws();return when(p()){ '+'->{i++;unary()};'-'->{i++;-unary()};else->power()}}
   fun primary():Double{ws();if(p()=='('){i++;val v=expr();ws();if(p()!=')')throw IllegalArgumentException();i++;return v};if(p().isDigit()||p()=='.'){val st=i;while(p().isDigit()||p()=='.')i++;return s.substring(st,i).toDouble()};if(p().isLetter()){val st=i;while(p().isLetter())i++;val n=s.substring(st,i).lowercase();if(n=="x")return x;if(n=="pi")return Math.PI;if(n=="e")return Math.E;ws();if(p()!='(')throw IllegalArgumentException();i++;val a=expr();ws();if(p()!=')')throw IllegalArgumentException();i++;val q=if(deg)Math.toRadians(a)else a;return when(n){"sin"->sin(q);"cos"->cos(q);"tan"->tan(q);"sqrt"->sqrt(a);"abs"->abs(a);"ln"->ln(a);"log"->log10(a);"exp"->exp(a);"asin"->if(deg)Math.toDegrees(asin(a))else asin(a);"acos"->if(deg)Math.toDegrees(acos(a))else acos(a);"atan"->if(deg)Math.toDegrees(atan(a))else atan(a);else->throw IllegalArgumentException()}};throw IllegalArgumentException()}
  }
 }
