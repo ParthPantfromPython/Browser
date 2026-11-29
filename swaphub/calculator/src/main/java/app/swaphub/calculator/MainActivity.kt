@@ -352,12 +352,12 @@ class MainActivity : Activity() {
             }
         }
         private fun term(): Double {
-            var value = power()
+            var value = unary()
             while (true) {
                 skipSpaces()
                 value = when (peek()) {
-                    '×', '*' -> { index++; value * power() }
-                    '÷', '/' -> { index++; val d = power(); if (d == 0.0) throw ArithmeticException("Divide by zero"); value / d }
+                    '×', '*' -> { index++; value * unary() }
+                    '÷', '/' -> { index++; val d = unary(); if (d == 0.0) throw ArithmeticException("Divide by zero"); value / d }
                     else -> return value
                 }
             }
