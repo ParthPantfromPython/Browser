@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -24,18 +25,18 @@ import java.util.Locale
 import kotlin.math.pow
 
 class UnitConverterActivity : Activity() {
-    private data class Unit(val name: String, val factor: Double = 1.0)
-    private data class Category(val name: String, val units: List<Unit>)
+    private data class MeasureMeasureUnit(val name: String, val factor: Double = 1.0)
+    private data class Category(val name: String, val units: List<MeasureUnit>)
 
     private val categories = listOf(
-        Category("Length", listOf(Unit("Meter",1.0),Unit("Kilometer",1000.0),Unit("Centimeter",0.01),Unit("Millimeter",0.001),Unit("Mile",1609.344),Unit("Foot",0.3048),Unit("Inch",0.0254),Unit("Yard",0.9144))),
-        Category("Mass", listOf(Unit("Kilogram",1.0),Unit("Gram",0.001),Unit("Milligram",0.000001),Unit("Metric tonne",1000.0),Unit("Pound",0.45359237),Unit("Ounce",0.028349523125))),
-        Category("Temperature", listOf(Unit("Celsius"),Unit("Fahrenheit"),Unit("Kelvin"))),
-        Category("Area", listOf(Unit("Square meter",1.0),Unit("Square kilometer",1_000_000.0),Unit("Hectare",10_000.0),Unit("Square foot",0.09290304),Unit("Acre",4046.8564224))),
-        Category("Volume", listOf(Unit("Liter",1.0),Unit("Milliliter",0.001),Unit("Cubic meter",1000.0),Unit("US gallon",3.785411784),Unit("US cup",0.2365882365),Unit("US fluid ounce",0.0295735296))),
-        Category("Speed", listOf(Unit("Meter/second",1.0),Unit("Kilometer/hour",1.0/3.6),Unit("Mile/hour",0.44704),Unit("Knot",0.514444))),
-        Category("Time", listOf(Unit("Second",1.0),Unit("Minute",60.0),Unit("Hour",3600.0),Unit("Day",86400.0),Unit("Week",604800.0))),
-        Category("Data", listOf(Unit("Byte",1.0),Unit("KB · 1024",1024.0),Unit("MB · 1024²",1024.0.pow(2)),Unit("GB · 1024³",1024.0.pow(3)),Unit("TB · 1024⁴",1024.0.pow(4))))
+        Category("Length", listOf(MeasureUnit("Meter",1.0),MeasureUnit("Kilometer",1000.0),MeasureUnit("Centimeter",0.01),MeasureUnit("Millimeter",0.001),MeasureUnit("Mile",1609.344),MeasureUnit("Foot",0.3048),MeasureUnit("Inch",0.0254),MeasureUnit("Yard",0.9144))),
+        Category("Mass", listOf(MeasureUnit("Kilogram",1.0),MeasureUnit("Gram",0.001),MeasureUnit("Milligram",0.000001),MeasureUnit("Metric tonne",1000.0),MeasureUnit("Pound",0.45359237),MeasureUnit("Ounce",0.028349523125))),
+        Category("Temperature", listOf(MeasureUnit("Celsius"),MeasureUnit("Fahrenheit"),MeasureUnit("Kelvin"))),
+        Category("Area", listOf(MeasureUnit("Square meter",1.0),MeasureUnit("Square kilometer",1_000_000.0),MeasureUnit("Hectare",10_000.0),MeasureUnit("Square foot",0.09290304),MeasureUnit("Acre",4046.8564224))),
+        Category("Volume", listOf(MeasureUnit("Liter",1.0),MeasureUnit("Milliliter",0.001),MeasureUnit("Cubic meter",1000.0),MeasureUnit("US gallon",3.785411784),MeasureUnit("US cup",0.2365882365),MeasureUnit("US fluid ounce",0.0295735296))),
+        Category("Speed", listOf(MeasureUnit("Meter/second",1.0),MeasureUnit("Kilometer/hour",1.0/3.6),MeasureUnit("Mile/hour",0.44704),MeasureUnit("Knot",0.514444))),
+        Category("Time", listOf(MeasureUnit("Second",1.0),MeasureUnit("Minute",60.0),MeasureUnit("Hour",3600.0),MeasureUnit("Day",86400.0),MeasureUnit("Week",604800.0))),
+        Category("Data", listOf(MeasureUnit("Byte",1.0),MeasureUnit("KB · 1024",1024.0),MeasureUnit("MB · 1024²",1024.0.pow(2)),MeasureUnit("GB · 1024³",1024.0.pow(3)),MeasureUnit("TB · 1024⁴",1024.0.pow(4))))
     )
 
     private lateinit var amount: EditText
