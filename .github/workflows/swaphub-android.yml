@@ -7,7 +7,7 @@ on:
       - ".github/workflows/swaphub-android.yml"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,3 +44,16 @@ jobs:
           path: apk-output/*.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish permanent GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-apps-build-${{ github.run_number }}
+          name: Logic Nest Mobile Apps Build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            apk-output/Camera.apk
+            apk-output/Calculator.apk
+            apk-output/Notes.apk
+          make_latest: true
+          generate_release_notes: true
