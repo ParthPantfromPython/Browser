@@ -73,7 +73,7 @@ class MainActivity : Activity() {
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(chip("DEG") { angleDegrees = !angleDegrees; angleButton.text = if (angleDegrees) "DEG" else "RAD" }.also { angleButton = it })
         top.addView(chip("History") { showHistory() })
-        top.addView(chip("Scientific") { scientificMode = !scientificMode; scientificPanel.visibility = if (scientificMode) View.VISIBLE else View.GONE })
+        top.addView(chip("Sci") { scientificMode = !scientificMode; scientificPanel.visibility = if (scientificMode) View.VISIBLE else View.GONE })
         root.addView(top)
 
         val display = LinearLayout(this).apply {
@@ -109,7 +109,7 @@ class MainActivity : Activity() {
         }
         root.addView(memoryRow, LinearLayout.LayoutParams(-1, dp(48)))
         scientificPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        listOf(listOf("sin", "cos", "tan", "√", "ln"), listOf("log", "xʸ", "1/x", "!", "e")).forEach { scienceKeys ->
+        listOf(listOf("sin", "cos", "tan", "asin", "acos"), listOf("atan", "√", "∛", "ln", "log"), listOf("abs", "xʸ", "x³", "10ˣ", "e")).forEach { scienceKeys ->
             val scienceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             scienceKeys.forEach { key ->
                 scienceRow.addView(keyView(key), LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(5); bottomMargin = dp(5) })
@@ -159,7 +159,7 @@ class MainActivity : Activity() {
 
     private fun keyView(key: String): TextView {
         val operator = key in listOf("÷", "×", "−", "+", "%", "xʸ")
-        val special = key in listOf("AC", "DEL", "±") || key in listOf("sin", "cos", "tan", "√", "ln", "log", "1/x", "!", "e")
+        val special = key in listOf("AC", "DEL", "±") || key in listOf("sin", "cos", "tan", "asin", "acos", "atan", "√", "∛", "ln", "log", "abs", "1/x", "!", "e", "10ˣ")
         val fill = when {
             key == "=" -> purple
             operator -> Color.rgb(232, 230, 255)
@@ -228,9 +228,12 @@ class MainActivity : Activity() {
             ")" -> if (expression.count { it == '(' } > expression.count { it == ')' } && (expression.lastOrNull()?.isDigit() == true || expression.lastOrNull() == ')')) expression += ")"
             "π" -> expression += "3.141592653589793"
             "e" -> expression += "2.718281828459045"
-            "sin", "cos", "tan", "ln", "log" -> expression += key + "("
+            "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "abs" -> expression += key + "("
             "√" -> expression += "sqrt("
+            "∛" -> expression += "cbrt("
             "xʸ" -> expression += "^"
+            "x³" -> if (expression.isNotBlank()) expression = "($expression)^3"
+            "10ˣ" -> expression += "10^("
             "1/x" -> if (expression.isNotBlank()) expression = "1/($expression)"
             "!" -> if (expression.isNotBlank()) expression += "!"
             "x²" -> if (expression.isNotBlank()) expression = "($expression)×($expression)"
@@ -410,7 +413,12 @@ class MainActivity : Activity() {
                     "sin" -> sin(angle)
                     "cos" -> cos(angle)
                     "tan" -> tan(angle)
+                    "asin" -> if (degrees) Math.toDegrees(asin(arg)) else asin(arg)
+                    "acos" -> if (degrees) Math.toDegrees(acos(arg)) else acos(arg)
+                    "atan" -> if (degrees) Math.toDegrees(atan(arg)) else atan(arg)
+                    "abs" -> abs(arg)
                     "sqrt" -> sqrt(arg)
+                    "cbrt" -> cbrt(arg)
                     "ln" -> ln(arg)
                     "log" -> log10(arg)
                     else -> throw IllegalArgumentException("Unknown function")
