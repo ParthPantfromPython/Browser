@@ -109,7 +109,7 @@ class MainActivity : Activity() {
         }
         root.addView(memoryRow, LinearLayout.LayoutParams(-1, dp(48)))
         scientificPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        listOf(listOf("sin", "cos", "tan", "asin", "acos"), listOf("atan", "√", "∛", "ln", "log"), listOf("abs", "xʸ", "x³", "10ˣ", "e")).forEach { scienceKeys ->
+        listOf(listOf("sin", "cos", "tan", "asin", "acos"), listOf("atan", "√", "∛", "ln", "log"), listOf("abs", "xʸ", "x³", "10ˣ", "e"), listOf("1/x", "!", "π", "eˣ", " ")).forEach { scienceKeys ->
             val scienceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             scienceKeys.forEach { key ->
                 scienceRow.addView(keyView(key), LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(5); bottomMargin = dp(5) })
@@ -159,7 +159,7 @@ class MainActivity : Activity() {
 
     private fun keyView(key: String): TextView {
         val operator = key in listOf("÷", "×", "−", "+", "%", "xʸ")
-        val special = key in listOf("AC", "DEL", "±") || key in listOf("sin", "cos", "tan", "asin", "acos", "atan", "√", "∛", "ln", "log", "abs", "1/x", "!", "e", "10ˣ")
+        val special = key in listOf("AC", "DEL", "±") || key in listOf("sin", "cos", "tan", "asin", "acos", "atan", "√", "∛", "ln", "log", "abs", "1/x", "!", "e", "10ˣ", "eˣ")
         val fill = when {
             key == "=" -> purple
             operator -> Color.rgb(232, 230, 255)
@@ -234,6 +234,7 @@ class MainActivity : Activity() {
             "xʸ" -> expression += "^"
             "x³" -> if (expression.isNotBlank()) expression = "($expression)^3"
             "10ˣ" -> expression += "10^("
+            "eˣ" -> expression += "e^("
             "1/x" -> if (expression.isNotBlank()) expression = "1/($expression)"
             "!" -> if (expression.isNotBlank()) expression += "!"
             "x²" -> if (expression.isNotBlank()) expression = "($expression)×($expression)"
