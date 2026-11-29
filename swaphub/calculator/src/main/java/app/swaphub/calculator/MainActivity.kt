@@ -79,6 +79,7 @@ class MainActivity : Activity() {
             "Scientific" to { startActivity(android.content.Intent(this, ScientificActivity::class.java)) },
             "% Tools" to { startActivity(android.content.Intent(this, PercentageActivity::class.java)) },
             "Graph" to { startActivity(android.content.Intent(this, GraphActivity::class.java)) },
+            "Convert" to { startActivity(android.content.Intent(this, UnitConverterActivity::class.java)) },
             "History" to { showHistory() }
         ).forEach { (name, action) -> shortcuts.addView(chip(name, action), LinearLayout.LayoutParams(-2, dp(42)).apply { marginEnd = dp(7) }) }
         val shortcutScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(shortcuts) }
