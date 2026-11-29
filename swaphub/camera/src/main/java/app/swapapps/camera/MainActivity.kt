@@ -4,6 +4,13 @@ import android.Manifest
 import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.net.Uri
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.ColorDrawable
@@ -61,6 +68,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var modeLabel: TextView
     private lateinit var timerButton: TextView
     private lateinit var gridOverlay: GridOverlay
+    private lateinit var filterOverlay: FilterOverlay
+    private var selectedFilter = "ORIGINAL"
+    private val filterNames = listOf("ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "VINTAGE", "DREAM", "NOIR")
     private var capture: ImageCapture? = null
     private var camera: Camera? = null
     private var front = false
@@ -98,6 +108,8 @@ class MainActivity : ComponentActivity() {
             scaleType = PreviewView.ScaleType.FILL_CENTER
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
+        filterOverlay = FilterOverlay(this)
+        root.addView(filterOverlay, FrameLayout.LayoutParams(-1, -1))
         gridOverlay = GridOverlay(this).apply { visibility = View.GONE }
         root.addView(gridOverlay, FrameLayout.LayoutParams(-1, -1))
         val pinchZoom = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -162,8 +174,30 @@ class MainActivity : ComponentActivity() {
         bottom.addView(modeScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         modeLabel = label("PHOTO MODE", 10f, 0xFFB8F48A.toInt(), true)
         bottom.addView(modeLabel.apply {
-            setPadding(0, 0, 0, dp(8))
+            setPadding(0, 0, 0, dp(5))
         })
+        val filterScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        filterNames.forEach { name ->
+            filterRow.addView(label(name, 9f, if (name == selectedFilter) 0xFFB8F48A.toInt() else Color.WHITE, true).apply {
+                setPadding(dp(11), dp(8), dp(11), dp(8))
+                background = rounded(if (name == selectedFilter) 0x665C7E3C else 0x55333333, 18)
+                setOnClickListener {
+                    selectedFilter = name
+                    for (i in 0 until filterRow.childCount) {
+                        val chip = filterRow.getChildAt(i) as TextView
+                        val active = chip.text.toString() == selectedFilter
+                        chip.setTextColor(if (active) 0xFFB8F48A.toInt() else Color.WHITE)
+                        chip.background = rounded(if (active) 0x665C7E3C else 0x55333333, 18)
+                    }
+                    filterOverlay.filterName = selectedFilter
+                    filterOverlay.invalidate()
+                    modeLabel.text = "$cameraMode MODE  •  $selectedFilter FILTER"
+                }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
+        }
+        filterScroll.addView(filterRow)
+        bottom.addView(filterScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         zoomLabel = label("1.0×", 11f, Color.WHITE, true)
         zoomRow.addView(zoomLabel, LinearLayout.LayoutParams(dp(48), -2))
@@ -289,6 +323,7 @@ class MainActivity : ComponentActivity() {
         flashButton.alpha = if (flashButton.isEnabled) 1f else .4f
         timerButton.isEnabled = mode != "VIDEO"
         timerButton.alpha = if (timerButton.isEnabled) 1f else .4f
+        modeLabel.text = "$mode MODE  •  $selectedFilter FILTER"
         startCamera()
     }
 
@@ -393,12 +428,14 @@ class MainActivity : ComponentActivity() {
         ).build()
         imageCapture.takePicture(output, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                val savedUri = result.savedUri
+                if (savedUri != null && selectedFilter != "ORIGINAL") applyFilterToSavedPhoto(savedUri)
                 if (burstRemaining > 1) {
                     handler.postDelayed({ capturePhotoNow(imageCapture, burstRemaining - 1) }, 220)
                 } else {
                     shutter.isEnabled = true
                     shutter.alpha = 1f
-                    Toast.makeText(this@MainActivity, if (cameraMode == "BURST") "5 burst photos saved ✓" else "Photo saved to your gallery ✓", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, if (cameraMode == "BURST") "Burst photos saved • $selectedFilter ✓" else "Photo saved • $selectedFilter filter ✓", Toast.LENGTH_SHORT).show()
                 }
             }
             override fun onError(error: ImageCaptureException) {
@@ -409,6 +446,53 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+
+
+    private fun applyFilterToSavedPhoto(uri: Uri) {
+        Thread {
+            try {
+                val source = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return@Thread
+                val filtered = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(filtered)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    colorFilter = ColorMatrixColorFilter(filterMatrix(selectedFilter))
+                }
+                canvas.drawBitmap(source, 0f, 0f, paint)
+                contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                    filtered.compress(Bitmap.CompressFormat.JPEG, 94, output)
+                }
+                source.recycle()
+                filtered.recycle()
+            } catch (_: Exception) {
+                runOnUiThread { Toast.makeText(this, "Photo saved, but filter processing failed.", Toast.LENGTH_SHORT).show() }
+            }
+        }.start()
+    }
+
+    private fun filterMatrix(name: String): ColorMatrix {
+        val matrix = ColorMatrix()
+        when (name) {
+            "VIVID" -> matrix.setSaturation(1.45f)
+            "WARM" -> matrix.set(floatArrayOf(
+                1.08f,0f,0f,0f,12f, 0f,1.02f,0f,0f,4f, 0f,0f,.88f,0f,-8f, 0f,0f,0f,1f,0f
+            ))
+            "COOL" -> matrix.set(floatArrayOf(
+                .92f,0f,0f,0f,-4f, 0f,1.01f,0f,0f,2f, 0f,0f,1.12f,0f,12f, 0f,0f,0f,1f,0f
+            ))
+            "MONO" -> matrix.setSaturation(0f)
+            "VINTAGE" -> matrix.set(floatArrayOf(
+                .42f,.75f,.18f,0f,18f, .34f,.68f,.16f,0f,10f, .26f,.52f,.13f,0f,2f, 0f,0f,0f,1f,0f
+            ))
+            "DREAM" -> matrix.set(floatArrayOf(
+                1.08f,0f,0f,0f,10f, 0f,1.06f,0f,0f,8f, 0f,0f,1.12f,0f,14f, 0f,0f,0f,1f,0f
+            ))
+            "NOIR" -> matrix.set(floatArrayOf(
+                1.45f,1.45f,1.45f,0f,-115f, 1.45f,1.45f,1.45f,0f,-115f, 1.45f,1.45f,1.45f,0f,-115f, 0f,0f,0f,1f,0f
+            ))
+            else -> matrix.reset()
+        }
+        return matrix
+    }
 
     private var swipeStartX = 0f
     private var swipeStartY = 0f
@@ -456,6 +540,27 @@ class MainActivity : ComponentActivity() {
         handler.removeCallbacksAndMessages(null)
         recording?.stop()
         super.onDestroy()
+    }
+
+
+    private class FilterOverlay(context: android.content.Context) : View(context) {
+        var filterName: String = "ORIGINAL"
+        private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val color = when (filterName) {
+                "VIVID" -> 0x12FFB347
+                "WARM" -> 0x28FF9D4D
+                "COOL" -> 0x283F9EFF
+                "MONO" -> 0x22999999
+                "VINTAGE" -> 0x32C58B48
+                "DREAM" -> 0x20D9B8FF
+                "NOIR" -> 0x300D1420
+                else -> 0x00000000
+            }
+            tint.color = color.toInt()
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), tint)
+        }
     }
 
     private class GridOverlay(context: android.content.Context) : View(context) {
