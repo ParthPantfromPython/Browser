@@ -121,9 +121,9 @@ class ScientificActivity : Activity() {
     private class Parser(private val s:String,private val deg:Boolean){
         private var i=0
         fun parse():Double{val v=expr();ws();if(i!=s.length)throw IllegalArgumentException();return v}
-        private fun expr():Double{var v=term();while(true){ws();v=when(p()){'+'=>{i++;v+term()};'-','−'->{i++;v-term()};else->return v}}}
+        private fun expr():Double{var v=term();while(true){ws();v=when(p()){ '+' ->{i++;v+term()};'-','−'->{i++;v-term()};else->return v}}}
         private fun term():Double{var v=unary();while(true){ws();v=when(p()){ '*','×'->{i++;v*unary()};'/','÷'->{i++;val d=unary();if(d==0.0)throw ArithmeticException();v/d};'('->v*unary();in 'a'..'z'->v*unary();else->return v}}}
-        private fun unary():Double{ws();return when(p()){'+'=>{i++;unary()};'-','−'->{i++;-unary()};else->power()}}
+        private fun unary():Double{ws();return when(p()){ '+' ->{i++;unary()};'-','−'->{i++;-unary()};else->power()}}
         private fun power():Double{var v=postfix();ws();if(p()=='^'){i++;v=v.pow(unary())};return v}
         private fun postfix():Double{var v=primary();while(true){ws();when(p()){'%'->{i++;v/=100.0};'!'->{i++;if(v<0||v>170||v%1.0!=0.0)throw ArithmeticException();var n=1.0;for(k in 2..v.toInt())n*=k.toDouble();v=n};else->return v}}}
         private fun primary():Double{ws();if(p()=='('){i++;val v=expr();ws();if(p()!=')')throw IllegalArgumentException();i++;return v}
