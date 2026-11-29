@@ -8,9 +8,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: swapapps-android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
+    name: Build all mobile apps
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -24,23 +29,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build Android apps
+      - name: Build every Android app
         working-directory: swaphub
         run: |
           gradle --no-daemon --stacktrace \
             :camera:assembleDebug \
             :calculator:assembleDebug \
-            :notes:assembleDebug
+            :notes:assembleDebug \
+            :calendar:assembleDebug \
+            :clock:assembleDebug \
+            :files:assembleDebug \
+            :gallery:assembleDebug \
+            :music:assembleDebug \
+            :hub:assembleDebug
       - name: Collect APKs
         run: |
+          set -euo pipefail
           mkdir -p apk-output
           cp swaphub/camera/build/outputs/apk/debug/camera-debug.apk apk-output/Camera.apk
           cp swaphub/calculator/build/outputs/apk/debug/calculator-debug.apk apk-output/Calculator.apk
           cp swaphub/notes/build/outputs/apk/debug/notes-debug.apk apk-output/Notes.apk
+          cp swaphub/calendar/build/outputs/apk/debug/calendar-debug.apk apk-output/Calendar.apk
+          cp swaphub/clock/build/outputs/apk/debug/clock-debug.apk apk-output/Clock.apk
+          cp swaphub/files/build/outputs/apk/debug/files-debug.apk apk-output/Files.apk
+          cp swaphub/gallery/build/outputs/apk/debug/gallery-debug.apk apk-output/Gallery.apk
+          cp swaphub/music/build/outputs/apk/debug/music-debug.apk apk-output/Music.apk
+          cp swaphub/hub/build/outputs/apk/debug/hub-debug.apk apk-output/SwapHub.apk
           ls -lh apk-output
       - uses: actions/upload-artifact@v4
         with:
-          name: Android-Apps
+          name: Logic-Nest-Mobile-Apps
           path: apk-output/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -55,5 +73,11 @@ jobs:
             apk-output/Camera.apk
             apk-output/Calculator.apk
             apk-output/Notes.apk
+            apk-output/Calendar.apk
+            apk-output/Clock.apk
+            apk-output/Files.apk
+            apk-output/Gallery.apk
+            apk-output/Music.apk
+            apk-output/SwapHub.apk
           make_latest: true
           generate_release_notes: true
