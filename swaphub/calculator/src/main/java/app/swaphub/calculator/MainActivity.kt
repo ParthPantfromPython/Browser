@@ -2,6 +2,9 @@ package app.swaphub.calculator
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.drawable.ColorDrawable
+import android.view.WindowManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -73,6 +76,7 @@ class MainActivity : Activity() {
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(chip("DEG") { angleDegrees = !angleDegrees; angleButton.text = if (angleDegrees) "DEG" else "RAD" }.also { angleButton = it })
         top.addView(chip("History") { showHistory() })
+        top.addView(chip("Graph") { startActivity(android.content.Intent(this, GraphActivity::class.java)) })
         top.addView(chip("Sci") { scientificMode = !scientificMode; scientificPanel.visibility = if (scientificMode) View.VISIBLE else View.GONE })
         root.addView(top)
 
