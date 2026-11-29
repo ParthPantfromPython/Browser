@@ -291,6 +291,9 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(bottom, bottomParams)
         setContentView(root)
+        root.alpha = 0f
+        root.translationY = dp(18).toFloat()
+        root.animate().alpha(1f).translationY(0f).setDuration(420).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
     private fun startCamera() {
