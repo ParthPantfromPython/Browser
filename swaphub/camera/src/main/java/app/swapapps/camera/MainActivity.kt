@@ -22,6 +22,7 @@ import android.provider.MediaStore
 import android.view.Gravity
 import android.view.MotionEvent
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
 import android.view.View
 import android.view.ScaleGestureDetector
 import android.os.Handler
@@ -65,6 +66,8 @@ class MainActivity : ComponentActivity() {
     private var gridEnabled = false
     private var exposureIndex = 0
     private val handler = Handler(Looper.getMainLooper())
+    private val filterExecutor = Executors.newSingleThreadExecutor()
+    private val settings by lazy { getSharedPreferences("camera_preferences_v1", MODE_PRIVATE) }
     private lateinit var modeLabel: TextView
     private lateinit var timerButton: TextView
     private lateinit var gridOverlay: GridOverlay
@@ -87,6 +90,13 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         window.decorView.systemUiVisibility = 0
+        cameraMode = settings.getString("mode", "PHOTO") ?: "PHOTO"
+        if (cameraMode !in listOf("PHOTO", "VIDEO", "PORTRAIT", "NIGHT", "PRO", "DOCUMENT", "BURST")) cameraMode = "PHOTO"
+        selectedFilter = settings.getString("filter", "ORIGINAL") ?: "ORIGINAL"
+        if (selectedFilter !in filterNames) selectedFilter = "ORIGINAL"
+        timerSeconds = settings.getInt("timer", 0).coerceIn(0, 10)
+        gridEnabled = settings.getBoolean("grid", false)
+        front = settings.getBoolean("front", false)
         buildUi()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
         else permission.launch(Manifest.permission.CAMERA)
@@ -109,8 +119,9 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
         filterOverlay = FilterOverlay(this)
+        filterOverlay.filterName = selectedFilter
         root.addView(filterOverlay, FrameLayout.LayoutParams(-1, -1))
-        gridOverlay = GridOverlay(this).apply { visibility = View.GONE }
+        gridOverlay = GridOverlay(this).apply { visibility = if (gridEnabled) View.VISIBLE else View.GONE }
         root.addView(gridOverlay, FrameLayout.LayoutParams(-1, -1))
         val pinchZoom = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -148,7 +159,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { toggleFlash() }
         }
         top.addView(flashButton)
-        timerButton = label("◷ OFF", 11f, Color.WHITE, true).apply { setPadding(dp(10), dp(10), dp(10), dp(10)); setOnClickListener { cycleTimer() } }
+        timerButton = label(if (timerSeconds == 0) "◷ OFF" else "◷ ${timerSeconds}s", 11f, Color.WHITE, true).apply { setPadding(dp(10), dp(10), dp(10), dp(10)); setOnClickListener { cycleTimer() } }
         top.addView(timerButton)
         top.addView(label("▧", 20f, Color.WHITE, true).apply { setPadding(dp(12), dp(8), 0, dp(8)); setOnClickListener { openGallery() } })
         val topParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
@@ -172,7 +183,7 @@ class MainActivity : ComponentActivity() {
         }
         modeScroll.addView(modeRow)
         bottom.addView(modeScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        modeLabel = label("PHOTO MODE", 10f, 0xFFB8F48A.toInt(), true)
+        modeLabel = label("$cameraMode MODE  •  $selectedFilter FILTER", 10f, 0xFFB8F48A.toInt(), true)
         bottom.addView(modeLabel.apply {
             setPadding(0, 0, 0, dp(5))
         })
@@ -184,6 +195,7 @@ class MainActivity : ComponentActivity() {
                 background = rounded(if (name == selectedFilter) 0x665C7E3C else 0x55333333, 18)
                 setOnClickListener {
                     selectedFilter = name
+                    settings.edit().putString("filter", selectedFilter).apply()
                     for (i in 0 until filterRow.childCount) {
                         val chip = filterRow.getChildAt(i) as TextView
                         val active = chip.text.toString() == selectedFilter
@@ -195,6 +207,12 @@ class MainActivity : ComponentActivity() {
                     modeLabel.text = "$cameraMode MODE  •  $selectedFilter FILTER"
                 }
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
+        }
+        for (i in 0 until filterRow.childCount) {
+            val chip = filterRow.getChildAt(i) as TextView
+            val active = chip.text.toString() == selectedFilter
+            chip.setTextColor(if (active) 0xFFB8F48A.toInt() else Color.WHITE)
+            chip.background = rounded(if (active) 0x665C7E3C else 0x55333333, 18)
         }
         filterScroll.addView(filterRow)
         bottom.addView(filterScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
@@ -305,6 +323,7 @@ class MainActivity : ComponentActivity() {
     private fun selectMode(mode: String, row: LinearLayout) {
         if (recording != null) stopVideo()
         cameraMode = mode
+        settings.edit().putString("mode", cameraMode).apply()
         for (i in 0 until row.childCount) {
             val v = row.getChildAt(i) as TextView
             val selected = v.text.toString() == mode
@@ -330,6 +349,7 @@ class MainActivity : ComponentActivity() {
     private fun cycleTimer() {
         timerSeconds = when (timerSeconds) { 0 -> 3; 3 -> 5; 5 -> 10; else -> 0 }
         timerButton.text = if (timerSeconds == 0) "◷ OFF" else "◷ ${timerSeconds}s"
+        settings.edit().putInt("timer", timerSeconds).apply()
     }
 
     private fun changeExposure(delta: Int) {
@@ -388,6 +408,7 @@ class MainActivity : ComponentActivity() {
 
     private fun switchCamera() {
         front = !front
+        settings.edit().putBoolean("front", front).apply()
         if (front) flash = false
         startCamera()
     }
@@ -450,24 +471,27 @@ class MainActivity : ComponentActivity() {
 
 
     private fun applyFilterToSavedPhoto(uri: Uri, filterName: String) {
-        Thread {
+        filterExecutor.execute {
+            var source: Bitmap? = null
+            var filtered: Bitmap? = null
             try {
-                val source = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return@Thread
-                val filtered = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+                source = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                    ?: throw IllegalStateException("Could not decode saved photo")
+                filtered = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(filtered)
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                     colorFilter = ColorMatrixColorFilter(filterMatrix(filterName))
                 }
                 canvas.drawBitmap(source, 0f, 0f, paint)
-                contentResolver.openOutputStream(uri, "wt")?.use { output ->
-                    filtered.compress(Bitmap.CompressFormat.JPEG, 94, output)
-                }
-                source.recycle()
-                filtered.recycle()
+                val output = contentResolver.openOutputStream(uri, "wt") ?: throw IllegalStateException("Could not update saved photo")
+                output.use { filtered.compress(Bitmap.CompressFormat.JPEG, 94, it) }
             } catch (_: Exception) {
-                runOnUiThread { Toast.makeText(this, "Photo saved, but filter processing failed.", Toast.LENGTH_SHORT).show() }
+                runOnUiThread { if (!isFinishing) Toast.makeText(this, "Photo saved, but filter processing failed.", Toast.LENGTH_SHORT).show() }
+            } finally {
+                source?.recycle()
+                filtered?.recycle()
             }
-        }.start()
+        }
     }
 
     private fun filterMatrix(name: String): ColorMatrix {
@@ -537,9 +561,16 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode,event)
     }
 
+    override fun onPause() {
+        settings.edit().putString("mode", cameraMode).putString("filter", selectedFilter)
+            .putInt("timer", timerSeconds).putBoolean("grid", gridEnabled).putBoolean("front", front).apply()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         recording?.stop()
+        filterExecutor.shutdown()
         super.onDestroy()
     }
 
