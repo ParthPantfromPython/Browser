@@ -1,25 +1,25 @@
 # Android Apps
 
-This release contains three independent Android apps with simple names and dedicated launcher icons.
+This project builds three independent Android apps with separate APKs and dedicated launcher icons.
 
 ## Apps
 
-- **Camera** — live CameraX preview, rear/front camera switching, flash control, shutter feedback and photo saving to Pictures/Camera in the system gallery.
-- **Calculator** — full keypad, live expression preview, decimal and percentage support, sign toggle, delete, safe expression parsing, recent calculations and copy-answer action.
-- **Browser** — custom start page, search/address field, quick access shortcuts, saved bookmarks, browser navigation, cache clearing and Android default-browser role request.
+- **Camera** — front/rear camera, flash, video recording with optional audio, zoom slider and presets, pinch zoom, tap-to-focus, exposure adjustment, grid overlay, timer, and five-shot burst mode. Portrait, Night and Document are quality presets, not guaranteed hardware effects.
+- **Calculator** — standard and scientific modes, live expression preview, brackets, powers, trigonometry and inverse trigonometry, roots, logarithms, factorial, percentage, persistent memory, recent calculations and copy-answer action.
+- **Notes** — local notes with autosave, search, pinning, colored note cards, checklist and bullet insertion, and sharing.
 
-Each app is a separate APK and can be installed independently. User data is stored locally by the relevant app.
+Each app is a separate APK and stores its own data locally on the device. Browser is not included in the build or release artifact.
 
 ## Build
 
 Requires JDK 17 and Android SDK platform 35:
 
-    gradle :camera:assembleDebug :calculator:assembleDebug :browser:assembleDebug
+    gradle :camera:assembleDebug :calculator:assembleDebug :notes:assembleDebug
 
-GitHub Actions builds and collects these three APKs into the `Android-Apps` artifact.
+GitHub Actions builds and collects Camera.apk, Calculator.apk and Notes.apk into the Android-Apps artifact.
 
 ## Android limitations
 
-Android and the phone manufacturer control default-app roles and which factory apps may be disabled or uninstalled. A regular third-party APK cannot silently remove protected system apps. Install and test a replacement before changing or disabling an existing app.
+Camera capabilities vary by device. Digital zoom cannot exceed the camera hardware's supported maximum. Portrait blur, computational night processing, document edge detection, panorama stitching and manual ISO/shutter-speed controls are not claimed by the current app.
 
 These are debug-signed test builds, not production Play Store releases. Production distribution requires a securely stored signing key and device testing.
