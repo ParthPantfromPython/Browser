@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ColorDrawable
+import android.app.Dialog
+import android.view.WindowManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
@@ -404,6 +407,49 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this@MainActivity, "Could not save photo. Please try again.", Toast.LENGTH_LONG).show()
             }
         })
+    }
+
+
+    private var swipeStartX = 0f
+    private var swipeStartY = 0f
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { swipeStartX=event.x; swipeStartY=event.y }
+            MotionEvent.ACTION_UP -> {
+                val dx=event.x-swipeStartX; val dy=event.y-swipeStartY
+                if (swipeStartX < dp(42) && dx > dp(105) && kotlin.math.abs(dy) < dp(90)) showSideDrawer()
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+    private fun showSideDrawer() {
+        val dialog=Dialog(this)
+        val panel=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(22),dp(30),dp(18),dp(20)); background=rounded(Color.WHITE,0) }
+        panel.addView(label("CAMERA",12f,0xFF4F8A38.toInt(),true))
+        panel.addView(label("Quick controls",22f,Color.BLACK,true).apply { setPadding(0,dp(8),0,dp(22)) })
+        fun item(name:String,detail:String,action:()->Unit){
+            val row=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;background=rounded(0xFFF4F6F2.toInt(),16);setPadding(dp(15),dp(12),dp(12),dp(12));setOnClickListener{dialog.dismiss();action()}}
+            row.addView(label(name,15f,Color.BLACK,true));row.addView(label(detail,11f,0xFF777777.toInt()).apply{setPadding(0,dp(4),0,0)})
+            panel.addView(row,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
+        }
+        item("Switch camera","Change front or rear camera"){switchCamera()}
+        item("Flash","Turn flash on or off"){toggleFlash()}
+        item("Timer","Cycle off, 3, 5 and 10 seconds"){cycleTimer()}
+        item("Grid overlay","Toggle composition grid"){gridEnabled=!gridEnabled;gridOverlay.visibility=if(gridEnabled)View.VISIBLE else View.GONE}
+        item("Open gallery","View saved photos and videos"){openGallery()}
+        item("Reset zoom","Return to 1× zoom"){currentZoom=1f;camera?.cameraControl?.setZoomRatio(1f);if(::zoomLabel.isInitialized)zoomLabel.text="1.0×"}
+        panel.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
+        panel.addView(label("Swipe right from the left edge to open",10f,0xFF777777.toInt()))
+        dialog.setContentView(panel);dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));dialog.show()
+        dialog.window?.setLayout(dp(300),-1);dialog.window?.setGravity(Gravity.START)
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.window?.attributes=dialog.window?.attributes?.apply{dimAmount=.48f}
+    }
+    override fun onKeyDown(keyCode:Int,event:android.view.KeyEvent):Boolean {
+        if(keyCode==android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode==android.view.KeyEvent.KEYCODE_VOLUME_DOWN){
+            if(cameraMode=="VIDEO"){if(recording==null)startVideo()else stopVideo()}else takePhoto()
+            return true
+        }
+        return super.onKeyDown(keyCode,event)
     }
 
     override fun onDestroy() {
