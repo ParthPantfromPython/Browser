@@ -26,7 +26,7 @@ class GraphActivity:Activity(){
   root.addView(label("Plot multiple equations • pinch to zoom • drag to pan • tap to trace",11f,Color.GRAY).apply{gravity=Gravity.START;setPadding(0,dp(8),0,dp(8))})
   plot=Plot();root.addView(plot,LinearLayout.LayoutParams(-1,0,1f))
   val actions=LinearLayout(this).apply{orientation=0};actions.addView(button("+ Equation"){add("x^2")});actions.addView(button("Reset view"){plot.reset()});actions.addView(button("Clear"){formulas.clear();add("sin(x)")});root.addView(actions)
-  val scroll=ScrollView(this);rows=LinearLayout(this).apply{orientation=1};scroll.addView(rows);root.addView(scroll,LinearLayout.LayoutParams(-1,dp(154)));setContentView(root);render()
+  val scroll=ScrollView(this);rows=LinearLayout(this).apply{orientation=1};scroll.addView(rows);root.addView(scroll,LinearLayout.LayoutParams(-1,dp(154)));setContentView(root);root.alpha=0f;root.translationY=dp(16).toFloat();root.animate().alpha(1f).translationY(0f).setDuration(380).setInterpolator(android.view.animation.DecelerateInterpolator()).start();render()
  }
  private fun save(){val a=JSONArray();formulas.forEach{a.put(it)};prefs.edit().putString("equations",a.toString()).apply();if(::plot.isInitialized)plot.invalidate()}
  private fun add(s:String){formulas.add(s);save();render()}
