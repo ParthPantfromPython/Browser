@@ -5,6 +5,10 @@ import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ColorDrawable
+import android.app.Dialog
+import android.view.MotionEvent
+import android.view.WindowManager
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -35,6 +39,7 @@ class MainActivity : Activity() {
     private var editorStatus: TextView? = null
     private var pinAction: TextView? = null
     private var writing = false
+    private var oldestFirst = false
     private val ink = Color.rgb(31, 35, 52)
     private val muted = Color.rgb(119, 124, 143)
     private val purple = Color.rgb(99, 87, 224)
@@ -155,7 +160,7 @@ class MainActivity : Activity() {
             cards.removeAllViews()
             val filtered = notes.filter {
                 query.isBlank() || it.title.contains(query, true) || it.body.contains(query, true)
-            }.sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updated })
+            }.sortedWith(if (oldestFirst) compareByDescending<Note> { it.pinned }.thenBy { it.updated } else compareByDescending<Note> { it.pinned }.thenByDescending { it.updated })
             count.text = if (query.isBlank()) "YOUR NOTES" else "SEARCH RESULTS"
             shown.text = filtered.size.toString() + " shown"
             empty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
@@ -378,6 +383,43 @@ class MainActivity : Activity() {
                 writing = false
                 showHome()
             }.show()
+    }
+
+
+    private var swipeStartX=0f
+    private var swipeStartY=0f
+    override fun dispatchTouchEvent(event:MotionEvent):Boolean{
+        when(event.actionMasked){
+            MotionEvent.ACTION_DOWN->{swipeStartX=event.x;swipeStartY=event.y}
+            MotionEvent.ACTION_UP->{val dx=event.x-swipeStartX;val dy=event.y-swipeStartY;if(swipeStartX<dp(42)&&dx>dp(105)&&kotlin.math.abs(dy)<dp(90))showSideDrawer()}
+        }
+        return super.dispatchTouchEvent(event)
+    }
+    private fun showSideDrawer(){
+        val dialog=Dialog(this)
+        val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(22),dp(30),dp(18),dp(20));background=shape(Color.WHITE,0)}
+        panel.addView(label("NOTES",12f,purple,true))
+        panel.addView(label("Your workspace",22f,ink,true).apply{setPadding(0,dp(8),0,dp(22))})
+        fun item(name:String,detail:String,action:()->Unit){
+            val row=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;background=shape(page,16);setPadding(dp(15),dp(12),dp(12),dp(12));setOnClickListener{dialog.dismiss();action()}}
+            row.addView(label(name,15f,ink,true));row.addView(label(detail,11f,muted).apply{setPadding(0,dp(4),0,0)})
+            panel.addView(row,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
+        }
+        item("＋ New note","Create a fresh note"){openEditor(null)}
+        item("Export all notes","Share a plain-text backup"){exportAllNotes()}
+        item(if(oldestFirst)"Sort: oldest first" else "Sort: newest first","Change the note order"){oldestFirst=!oldestFirst;showHome()}
+        item("Storage information","Notes are saved locally on this device"){AlertDialog.Builder(this).setTitle("Private local storage").setMessage("Your notes are stored inside this app on this device. Use Export all notes to make a shareable backup.").setPositiveButton("OK",null).show()}
+        panel.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
+        panel.addView(label("Swipe right from the left edge to open",10f,muted))
+        dialog.setContentView(panel);dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));dialog.show()
+        dialog.window?.setLayout(dp(300),-1);dialog.window?.setGravity(Gravity.START)
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.window?.attributes=dialog.window?.attributes?.apply{dimAmount=.48f}
+    }
+    private fun exportAllNotes(){
+        if(notes.isEmpty()){Toast.makeText(this,"There are no notes to export.",Toast.LENGTH_SHORT).show();return}
+        val content=notes.sortedByDescending{it.updated}.joinToString("\\n\\n--------------------\\n\\n"){n->(n.title.ifBlank{"Untitled note"}+"\\n"+n.body)}
+        val send=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,"Notes backup");putExtra(Intent.EXTRA_TEXT,content)}
+        startActivity(Intent.createChooser(send,"Export notes"))
     }
 
     override fun onBackPressed() {
