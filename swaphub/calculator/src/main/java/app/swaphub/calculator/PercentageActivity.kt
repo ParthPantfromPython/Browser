@@ -91,7 +91,7 @@ class PercentageActivity:Activity(){
             2->{out=x*(1.0+y/100.0);note="${if(y>=0)"Increased" else "Adjusted"} by ${fmt(abs(y))}% • Change: ${fmt(out-x)}"}
             3->{out=x*(1.0-y/100.0);note="You save ${money(x*y/100.0)}"}
             4->{out=x*(1.0+y/100.0);note="Tax: ${money(x*y/100.0)}"}
-            else->{val tip=x*z/100.0;out=(x+tip)/y;note="Bill ${money(x)} + tip ${money(tip)} • ${fmt(y)} people"}
+            else->{val tip=x*(z ?: 0.0)/100.0;out=(x+tip)/y;note="Bill ${money(x)} + tip ${money(tip)} • ${fmt(y)} people"}
         }
         result.text=if(selected==1)fmt(out)+"%" else if(selected==0)fmt(out) else money(out)
         detail.text=note+(if(selected==5)" • Each pays ${money(out)}" else "")
