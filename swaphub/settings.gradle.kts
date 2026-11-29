@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "SwapApps"
-include(":browser", ":calculator", ":camera")
+include(":calculator", ":camera", ":notes")
