@@ -17,6 +17,8 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -45,6 +47,8 @@ class MainActivity : Activity() {
     private val purple = Color.rgb(99, 87, 224)
     private val page = Color.rgb(246, 247, 252)
     private val prefs by lazy { getSharedPreferences("swap_notes_v2", MODE_PRIVATE) }
+    private val exportBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) writeBackup(uri) }
+    private val importBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) readBackup(uri) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -406,7 +410,9 @@ class MainActivity : Activity() {
             panel.addView(row,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
         }
         item("＋ New note","Create a fresh note"){openEditor(null)}
-        item("Export all notes","Share a plain-text backup"){exportAllNotes()}
+        item("Export all notes","Share a readable text copy"){exportAllNotes()}
+        item("Create backup file","Save a restorable JSON backup"){exportBackup.launch("Notes-Backup-${System.currentTimeMillis()}.json")}
+        item("Restore / merge backup","Import a previous Notes backup"){importBackup.launch(arrayOf("application/json", "text/*"))}
         item(if(oldestFirst)"Sort: oldest first" else "Sort: newest first","Change the note order"){oldestFirst=!oldestFirst;showHome()}
         item("Storage information","Notes are saved locally on this device"){AlertDialog.Builder(this).setTitle("Private local storage").setMessage("Your notes are stored inside this app on this device. Use Export all notes to make a shareable backup.").setPositiveButton("OK",null).show()}
         panel.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
@@ -415,6 +421,60 @@ class MainActivity : Activity() {
         dialog.window?.setLayout(dp(300),-1);dialog.window?.setGravity(Gravity.START)
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.window?.attributes=dialog.window?.attributes?.apply{dimAmount=.48f}
     }
+    private fun writeBackup(uri: Uri) {
+        try {
+            val payload = JSONObject().apply {
+                put("format", "SwapNotesBackup")
+                put("version", 1)
+                put("exportedAt", System.currentTimeMillis())
+                val items = JSONArray()
+                notes.forEach { n ->
+                    items.put(JSONObject().apply {
+                        put("id", n.id); put("title", n.title); put("body", n.body)
+                        put("updated", n.updated); put("pinned", n.pinned); put("color", n.color)
+                    })
+                }
+                put("notes", items)
+            }
+            contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(payload.toString(2)) }
+                ?: throw IllegalStateException("Could not open backup file")
+            Toast.makeText(this, "Backup saved • ${notes.size} notes", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Backup failed: ${e.message ?: "storage error"}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun readBackup(uri: Uri) {
+        try {
+            val raw = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ?: throw IllegalStateException("Could not read selected file")
+            val root = JSONObject(raw)
+            if (root.optString("format") != "SwapNotesBackup") throw IllegalArgumentException("This is not a Notes backup file")
+            val items = root.optJSONArray("notes") ?: throw IllegalArgumentException("Backup has no notes list")
+            val incoming = mutableListOf<Note>()
+            for (i in 0 until items.length()) {
+                val o = items.getJSONObject(i)
+                val id = o.optString("id").ifBlank { UUID.randomUUID().toString() }
+                incoming.add(Note(id, o.optString("title"), o.optString("body"), o.optLong("updated", System.currentTimeMillis()), o.optBoolean("pinned"), o.optInt("color").coerceIn(0, 3)))
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Restore backup?")
+                .setMessage("${incoming.size} notes found. They will be merged with your current notes. Matching IDs will be updated; other notes will be kept.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Merge backup") { _, _ ->
+                    incoming.forEach { restored ->
+                        val index = notes.indexOfFirst { it.id == restored.id }
+                        if (index >= 0) notes[index] = restored else notes.add(restored)
+                    }
+                    persistNotes()
+                    showHome()
+                    Toast.makeText(this, "Backup merged • ${incoming.size} notes", Toast.LENGTH_LONG).show()
+                }.show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not restore backup: ${e.message ?: "invalid file"}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun exportAllNotes(){
         if(notes.isEmpty()){Toast.makeText(this,"There are no notes to export.",Toast.LENGTH_SHORT).show();return}
         val content=notes.sortedByDescending{it.updated}.joinToString("\n\n--------------------\n\n"){n->(n.title.ifBlank{"Untitled note"}+"\n"+n.body)}
