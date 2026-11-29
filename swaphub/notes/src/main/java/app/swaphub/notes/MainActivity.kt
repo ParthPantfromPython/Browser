@@ -92,7 +92,7 @@ class MainActivity : Activity() {
         val brandColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brandColumn.addView(label("NOTES", 12f, purple, true))
         brandColumn.addView(label("A little room to think", 12f, muted))
-        top.addView(brandColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(brandColumn, LinearLayout.LayoutParams(dp(96), -2))
         top.addView(action("+  New note", true) { openEditor(null) })
         root.addView(top)
 
@@ -242,7 +242,7 @@ class MainActivity : Activity() {
         }
         root.addView(titleField)
         val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        tools.addView(action("☐ Checklist") { insertAtCursor("☐ ") }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
+        tools.addView(action("☐ Checklist") { insertAtCursor("☐ ") }, LinearLayout.LayoutParams(dp(96), -2).apply { marginEnd = dp(5) })
         tools.addView(action("• Bullet") { insertAtCursor("• ") }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
         tools.addView(action("Color") { cycleNoteColor() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
         tools.addView(action("Share") { shareCurrentNote() }, LinearLayout.LayoutParams(0, -2, 1f))
