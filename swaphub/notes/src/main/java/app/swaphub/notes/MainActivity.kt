@@ -17,6 +17,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -302,7 +303,7 @@ class MainActivity : Activity() {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, title)
-            putExtra(Intent.EXTRA_TEXT, if (body.isBlank()) title else "$title\\n\\n$body")
+            putExtra(Intent.EXTRA_TEXT, if (body.isBlank()) title else "$title\n\n$body")
         }
         startActivity(Intent.createChooser(send, "Share note"))
     }
