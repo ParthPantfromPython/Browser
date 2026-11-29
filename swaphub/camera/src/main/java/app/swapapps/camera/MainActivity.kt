@@ -97,6 +97,9 @@ class MainActivity : ComponentActivity() {
         timerSeconds = settings.getInt("timer", 0).coerceIn(0, 10)
         gridEnabled = settings.getBoolean("grid", false)
         front = settings.getBoolean("front", false)
+        flash = settings.getBoolean("flash", false) && !front
+        exposureIndex = settings.getInt("exposure", 0)
+        currentZoom = settings.getFloat("zoom", 1f).coerceAtLeast(1f)
         buildUi()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
         else permission.launch(Manifest.permission.CAMERA)
@@ -311,8 +314,15 @@ class MainActivity : ComponentActivity() {
                 camera = provider.bindToLifecycle(this, selector, preview, capture, videoCapture)
                 maxZoom = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
                 camera?.cameraInfo?.zoomState?.observe(this) { state -> maxZoom = state.maxZoomRatio.coerceAtLeast(1f) }
-                currentZoom = 1f
-                if (::zoomLabel.isInitialized) zoomLabel.text = "1.0×"
+                currentZoom = settings.getFloat("zoom", 1f).coerceIn(1f, maxZoom.coerceAtLeast(1f))
+                camera?.cameraControl?.setZoomRatio(currentZoom)
+                val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
+                if (exposureRange != null) {
+                    exposureIndex = exposureIndex.coerceIn(exposureRange.lower, exposureRange.upper)
+                    camera?.cameraControl?.setExposureCompensationIndex(exposureIndex)
+        settings.edit().putInt("exposure", exposureIndex).apply()
+                }
+                if (::zoomLabel.isInitialized) zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", currentZoom)
                 updateFlashUi()
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not start the camera. Please try again.", Toast.LENGTH_LONG).show()
@@ -395,6 +405,7 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleFlash() {
         flash = !flash
+        settings.edit().putBoolean("flash", flash).apply()
         capture?.flashMode = if (flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
         updateFlashUi()
     }
@@ -563,7 +574,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         settings.edit().putString("mode", cameraMode).putString("filter", selectedFilter)
-            .putInt("timer", timerSeconds).putBoolean("grid", gridEnabled).putBoolean("front", front).apply()
+            .putInt("timer", timerSeconds).putBoolean("grid", gridEnabled).putBoolean("front", front)
+            .putBoolean("flash", flash).putInt("exposure", exposureIndex).putFloat("zoom", currentZoom).apply()
         super.onPause()
     }
 
