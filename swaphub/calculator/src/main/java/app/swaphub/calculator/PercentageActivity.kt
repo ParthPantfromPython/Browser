@@ -16,6 +16,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.text.DecimalFormat
 import kotlin.math.abs
+import kotlin.math.pow
 
 class PercentageActivity:Activity(){
     private data class Mode(val name:String,val title:String,val a:String,val b:String,val c:String="",val hint:String)
