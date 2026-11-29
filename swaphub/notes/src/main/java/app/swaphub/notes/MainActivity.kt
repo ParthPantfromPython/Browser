@@ -196,6 +196,9 @@ class MainActivity : ComponentActivity() {
             setPadding(0, dp(10), 0, 0)
         })
         setContentView(root)
+        root.alpha = 0f
+        root.translationY = dp(16).toFloat()
+        root.animate().alpha(1f).translationY(0f).setDuration(360).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
     private fun noteCard(note: Note): View {
