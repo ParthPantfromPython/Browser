@@ -25,7 +25,10 @@ class PercentageActivity:Activity(){
         Mode("Increase / decrease","Adjust a value","Starting value","Percentage (%)","","Increase or decrease by a percentage."),
         Mode("Discount","Calculate sale price","Original price","Discount (%)","","See your savings and final price."),
         Mode("Tax","Add tax to a price","Price before tax","Tax (%)","","Calculate tax and total."),
-        Mode("Tip & split","Split a bill","Bill amount","People","Tip (%)","Calculate tip and each person's share.")
+        Mode("Tip & split","Split a bill","Bill amount","People","Tip (%)","Calculate tip and each person's share."),
+        Mode("Simple interest","Calculate simple interest","Principal","Annual rate (%)","Time (years)","Simple interest = principal × rate × time."),
+        Mode("Compound interest","Calculate compound interest","Principal","Annual rate (%)","Time (years)","Compounded annually."),
+        Mode("Average","Find the average","First number","Second number","Third number","Calculate the mean of three numbers.")
     )
     private var selected=0
     private lateinit var a:EditText
@@ -82,7 +85,7 @@ class PercentageActivity:Activity(){
     private fun money(v:Double)="₹"+DecimalFormat("#,##0.00").format(v)
     private fun calculate(){
         val x=number(a);val y=number(b);val z=number(c)
-        if(x==null||y==null||(selected==5&&z==null)){result.text="—";detail.text=modes[selected].hint;return}
+        if(x==null||y==null||(selected in 5..8&&z==null)){result.text="—";detail.text=modes[selected].hint;return}
         if(selected==5 && y==0.0){result.text="Enter at least 1 person";detail.text="The number of people must be greater than zero.";return}
         val out:Double;val note:String
         when(selected){
@@ -91,9 +94,12 @@ class PercentageActivity:Activity(){
             2->{out=x*(1.0+y/100.0);note="${if(y>=0)"Increased" else "Adjusted"} by ${fmt(abs(y))}% • Change: ${fmt(out-x)}"}
             3->{out=x*(1.0-y/100.0);note="You save ${money(x*y/100.0)}"}
             4->{out=x*(1.0+y/100.0);note="Tax: ${money(x*y/100.0)}"}
-            else->{val tip=x*(z ?: 0.0)/100.0;out=(x+tip)/y;note="Bill ${money(x)} + tip ${money(tip)} • ${fmt(y)} people"}
+            5->{val tip=x*(z ?: 0.0)/100.0;out=(x+tip)/y;note="Bill ${money(x)} + tip ${money(tip)} • ${fmt(y)} people"}
+            6->{val interest=x*y*(z ?: 0.0)/100.0;out=x+interest;note="Interest: ${money(interest)} • Principal: ${money(x)}"}
+            7->{out=x*(1.0+y/100.0).pow(z ?: 0.0);note="Interest earned: ${money(out-x)} • Compounded annually"}
+            else->{out=(x+y+(z ?: 0.0))/3.0;note="Mean of ${fmt(x)}, ${fmt(y)} and ${fmt(z ?: 0.0)}"}
         }
-        result.text=if(selected==1)fmt(out)+"%" else if(selected==0)fmt(out) else money(out)
+        result.text=if(selected==1)fmt(out)+"%" else if(selected==0||selected==8)fmt(out) else money(out)
         detail.text=note+(if(selected==5)" • Each pays ${money(out)}" else "")
     }
     private fun fmt(v:Double)=DecimalFormat("#,##0.####").format(v)
