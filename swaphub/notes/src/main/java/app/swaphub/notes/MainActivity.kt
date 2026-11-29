@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
+import android.content.Intent
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -88,7 +89,7 @@ class MainActivity : Activity() {
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brandColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brandColumn.addView(label("SWAP  /  NOTES", 12f, purple, true))
+        brandColumn.addView(label("NOTES", 12f, purple, true))
         brandColumn.addView(label("A little room to think", 12f, muted))
         top.addView(brandColumn, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(action("+  New note", true) { openEditor(null) })
@@ -104,7 +105,7 @@ class MainActivity : Activity() {
             background = shape(Color.rgb(232, 231, 255), 26)
             setPadding(dp(20), dp(22), dp(20), dp(22))
         }
-        hero.addView(label("YOUR THOUGHTS,\\nNEATLY KEPT.", 25f, ink, true))
+        hero.addView(label("YOUR THOUGHTS,\nNEATLY KEPT.", 25f, ink, true))
         hero.addView(label("Ideas, lists and little reminders — all in one calm space.", 14f, Color.rgb(82, 83, 110)).apply {
             setPadding(0, dp(10), 0, 0)
         })
@@ -239,6 +240,12 @@ class MainActivity : Activity() {
             setText(current!!.title)
         }
         root.addView(titleField)
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        tools.addView(action("☐ Checklist") { insertAtCursor("☐ ") }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
+        tools.addView(action("• Bullet") { insertAtCursor("• ") }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
+        tools.addView(action("Color") { cycleNoteColor() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
+        tools.addView(action("Share") { shareCurrentNote() }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(tools, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         root.addView(View(this).apply { setBackgroundColor(Color.rgb(226, 228, 237)) }, LinearLayout.LayoutParams(-1, dp(1)))
         bodyField = EditText(this).apply {
             hint = "Start with a sentence, a list, or anything on your mind..."
@@ -267,6 +274,37 @@ class MainActivity : Activity() {
                 (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(titleField, InputMethodManager.SHOW_IMPLICIT)
             }, 180)
         }
+    }
+
+    private fun insertAtCursor(value: String) {
+        val field = bodyField ?: return
+        val start = field.selectionStart.coerceAtLeast(0)
+        val end = field.selectionEnd.coerceAtLeast(start)
+        field.text.replace(start, end, value)
+        field.setSelection((start + value.length).coerceAtMost(field.text.length))
+        field.requestFocus()
+    }
+
+    private fun cycleNoteColor() {
+        val old = current ?: return
+        current = old.copy(color = (old.color + 1) % 4, updated = System.currentTimeMillis())
+        saveEditor()
+        Toast.makeText(this, "Note color changed", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun shareCurrentNote() {
+        val title = titleField?.text?.toString().orEmpty().ifBlank { "My note" }
+        val body = bodyField?.text?.toString().orEmpty()
+        if (body.isBlank() && title == "My note") {
+            Toast.makeText(this, "Write something before sharing.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, if (body.isBlank()) title else "$title\\n\\n$body")
+        }
+        startActivity(Intent.createChooser(send, "Share note"))
     }
 
     private fun saveEditor() {
