@@ -231,8 +231,8 @@ class MainActivity : Activity() {
             "±" -> toggleSign()
             "(" -> expression += "("
             ")" -> if (expression.count { it == '(' } > expression.count { it == ')' } && (expression.lastOrNull()?.isDigit() == true || expression.lastOrNull() == ')')) expression += ")"
-            "π" -> expression += "3.141592653589793"
-            "e" -> expression += "2.718281828459045"
+            "π" -> expression += "pi"
+            "e" -> expression += "e"
             "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "abs", "exp", "floor", "ceil" -> expression += key + "("
             "√" -> expression += "sqrt("
             "∛" -> expression += "cbrt("
@@ -358,6 +358,7 @@ class MainActivity : Activity() {
                 value = when (peek()) {
                     '×', '*' -> { index++; value * unary() }
                     '÷', '/' -> { index++; val d = unary(); if (d == 0.0) throw ArithmeticException("Divide by zero"); value / d }
+                    '(', in 'a'..'z', in 'A'..'Z' -> value * unary()
                     else -> return value
                 }
             }
