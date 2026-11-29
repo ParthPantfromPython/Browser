@@ -73,11 +73,16 @@ class MainActivity : Activity() {
         brand.addView(text("CALCULATOR", 12f, purple, true))
         brand.addView(text("Simple maths. Clear answers.", 12f, muted))
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(chip("History") { showHistory() })
-        top.addView(chip("Graph") { startActivity(android.content.Intent(this, GraphActivity::class.java)) })
-        top.addView(chip("Scientific") { startActivity(android.content.Intent(this, ScientificActivity::class.java)) })
-        top.addView(chip("% Tools") { startActivity(android.content.Intent(this, PercentageActivity::class.java)) })
         root.addView(top)
+        val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(
+            "Scientific" to { startActivity(android.content.Intent(this, ScientificActivity::class.java)) },
+            "% Tools" to { startActivity(android.content.Intent(this, PercentageActivity::class.java)) },
+            "Graph" to { startActivity(android.content.Intent(this, GraphActivity::class.java)) },
+            "History" to { showHistory() }
+        ).forEach { (name, action) -> shortcuts.addView(chip(name, action), LinearLayout.LayoutParams(-2, dp(42)).apply { marginEnd = dp(7) }) }
+        val shortcutScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(shortcuts) }
+        root.addView(shortcutScroll, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
 
         val display = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
