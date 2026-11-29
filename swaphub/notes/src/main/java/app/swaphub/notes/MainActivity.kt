@@ -246,7 +246,11 @@ class MainActivity : Activity() {
         tools.addView(action("• Bullet") { insertAtCursor("• ") }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
         tools.addView(action("Color") { cycleNoteColor() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
         tools.addView(action("Share") { shareCurrentNote() }, LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(tools, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        val toolScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(tools)
+        }
+        root.addView(toolScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         root.addView(View(this).apply { setBackgroundColor(Color.rgb(226, 228, 237)) }, LinearLayout.LayoutParams(-1, dp(1)))
         bodyField = EditText(this).apply {
             hint = "Start with a sentence, a list, or anything on your mind..."
