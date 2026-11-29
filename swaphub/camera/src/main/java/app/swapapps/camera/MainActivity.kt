@@ -544,7 +544,7 @@ class MainActivity : ComponentActivity() {
         item("Switch camera","Change front or rear camera"){switchCamera()}
         item("Flash","Turn flash on or off"){toggleFlash()}
         item("Timer","Cycle off, 3, 5 and 10 seconds"){cycleTimer()}
-        item("Grid overlay","Toggle composition grid"){gridEnabled=!gridEnabled;gridOverlay.visibility=if(gridEnabled)View.VISIBLE else View.GONE}
+        item("Grid overlay","Toggle composition grid"){gridEnabled=!gridEnabled;settings.edit().putBoolean("grid",gridEnabled).apply();gridOverlay.visibility=if(gridEnabled)View.VISIBLE else View.GONE}
         item("Open gallery","View saved photos and videos"){openGallery()}
         item("Reset zoom","Return to 1× zoom"){currentZoom=1f;camera?.cameraControl?.setZoomRatio(1f);if(::zoomLabel.isInitialized)zoomLabel.text="1.0×"}
         panel.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
