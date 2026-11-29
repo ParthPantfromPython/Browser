@@ -426,10 +426,11 @@ class MainActivity : ComponentActivity() {
         val output = ImageCapture.OutputFileOptions.Builder(
             contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
         ).build()
+        val filterForShot = selectedFilter
         imageCapture.takePicture(output, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                 val savedUri = result.savedUri
-                if (savedUri != null && selectedFilter != "ORIGINAL") applyFilterToSavedPhoto(savedUri)
+                if (savedUri != null && filterForShot != "ORIGINAL") applyFilterToSavedPhoto(savedUri, filterForShot)
                 if (burstRemaining > 1) {
                     handler.postDelayed({ capturePhotoNow(imageCapture, burstRemaining - 1) }, 220)
                 } else {
@@ -448,14 +449,14 @@ class MainActivity : ComponentActivity() {
 
 
 
-    private fun applyFilterToSavedPhoto(uri: Uri) {
+    private fun applyFilterToSavedPhoto(uri: Uri, filterName: String) {
         Thread {
             try {
                 val source = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return@Thread
                 val filtered = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(filtered)
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                    colorFilter = ColorMatrixColorFilter(filterMatrix(selectedFilter))
+                    colorFilter = ColorMatrixColorFilter(filterMatrix(filterName))
                 }
                 canvas.drawBitmap(source, 0f, 0f, paint)
                 contentResolver.openOutputStream(uri, "wt")?.use { output ->
