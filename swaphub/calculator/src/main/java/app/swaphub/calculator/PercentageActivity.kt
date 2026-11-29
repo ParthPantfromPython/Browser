@@ -82,10 +82,11 @@ class PercentageActivity:Activity(){
     private fun calculate(){
         val x=number(a);val y=number(b);val z=number(c)
         if(x==null||y==null||(selected==5&&z==null)){result.text="—";detail.text=modes[selected].hint;return}
+        if(selected==5 && y==0.0){result.text="Enter at least 1 person";detail.text="The number of people must be greater than zero.";return}
         val out:Double;val note:String
         when(selected){
             0->{out=x*y/100.0;note="${x}% of ${y} = ${fmt(out)}"}
-            1->{if(x==0.0){result.text="Cannot divide by zero";detail.text="Original value must not be zero.";return};out=(y-x)/abs(x)*100.0;note=if(out>=0)"Increase of ${fmt(out)}%" else "Decrease of ${fmt(abs(out))}%"}
+            1->{out=(y-x)/abs(x)*100.0;note=if(out>=0)"Increase of ${fmt(out)}%" else "Decrease of ${fmt(abs(out))}%"}
             2->{out=x*(1.0+y/100.0);note="${if(y>=0)"Increased" else "Adjusted"} by ${fmt(abs(y))}% • Change: ${fmt(out-x)}"}
             3->{out=x*(1.0-y/100.0);note="You save ${money(x*y/100.0)}"}
             4->{out=x*(1.0+y/100.0);note="Tax: ${money(x*y/100.0)}"}
