@@ -55,6 +55,7 @@ class MainActivity : Activity() {
         window.statusBarColor = page
         window.navigationBarColor = page
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        oldestFirst = prefs.getBoolean("oldest_first", false)
         loadNotes()
         showHome()
     }
@@ -413,7 +414,7 @@ class MainActivity : Activity() {
         item("Export all notes","Share a readable text copy"){exportAllNotes()}
         item("Create backup file","Save a restorable JSON backup"){exportBackup.launch("Notes-Backup-${System.currentTimeMillis()}.json")}
         item("Restore / merge backup","Import a previous Notes backup"){importBackup.launch(arrayOf("application/json", "text/*"))}
-        item(if(oldestFirst)"Sort: oldest first" else "Sort: newest first","Change the note order"){oldestFirst=!oldestFirst;showHome()}
+        item(if(oldestFirst)"Sort: oldest first" else "Sort: newest first","Change the note order"){oldestFirst=!oldestFirst;prefs.edit().putBoolean("oldest_first",oldestFirst).apply();showHome()}
         item("Storage information","Notes are saved locally on this device"){AlertDialog.Builder(this).setTitle("Private local storage").setMessage("Your notes are stored inside this app on this device. Use Export all notes to make a shareable backup.").setPositiveButton("OK",null).show()}
         panel.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
         panel.addView(label("Swipe right from the left edge to open",10f,muted))
