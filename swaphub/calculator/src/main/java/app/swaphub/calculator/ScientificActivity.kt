@@ -24,6 +24,9 @@ class ScientificActivity : Activity() {
     private lateinit var input: TextView
     private lateinit var output: TextView
     private lateinit var angle: TextView
+    private lateinit var fraction: TextView
+    private var fractionMode = false
+    private var pendingClosures = 0
     private val bg = Color.rgb(246,247,252)
     private val ink = Color.rgb(31,35,52)
     private val muted = Color.rgb(126,130,148)
@@ -53,13 +56,15 @@ class ScientificActivity : Activity() {
         heading.addView(label("Advanced mathematics",12f,muted).apply{gravity=Gravity.START})
         top.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
         angle=button(if(degrees)"DEG" else "RAD"){degrees=!degrees;prefs.edit().putBoolean("degrees",degrees).apply();angle.text=if(degrees)"DEG" else "RAD";refresh()}
-        top.addView(angle,LinearLayout.LayoutParams(dp(68),dp(44)))
+        top.addView(angle,LinearLayout.LayoutParams(dp(64),dp(44)))
+        fraction=button("DEC"){fractionMode=!fractionMode;fraction.text=if(fractionMode)"FRAC" else "DEC";refresh()}
+        top.addView(fraction,LinearLayout.LayoutParams(dp(64),dp(44)).apply{marginStart=dp(6)})
         root.addView(top)
         val display=LinearLayout(this).apply{orientation=1;gravity=Gravity.BOTTOM or Gravity.END;background=shape(Color.WHITE,24);setPadding(dp(18),dp(16),dp(18),dp(16))}
         input=label(" ",18f,muted).apply{gravity=Gravity.END;maxLines=2}
         output=label("0",38f,ink,true).apply{gravity=Gravity.END;maxLines=1;setOnClickListener{copy()}}
         display.addView(input);display.addView(output,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
-        root.addView(display,LinearLayout.LayoutParams(-1,0,1f).apply{topMargin=dp(14);bottomMargin=dp(12)})
+        root.addView(display,LinearLayout.LayoutParams(-1,0,0.9f).apply{topMargin=dp(10);bottomMargin=dp(8)})
         val hint=label("TRIGONOMETRY  •  LOGARITHMS  •  POWERS  •  FACTORIALS",9f,muted,true)
         root.addView(hint,LinearLayout.LayoutParams(-1,dp(24)))
         val keys=listOf(
@@ -82,11 +87,11 @@ class ScientificActivity : Activity() {
                 if(key=="="){b.setTextColor(Color.WHITE);b.background=shape(accent)}
                 else if(key in listOf("÷","×","−","+","xʸ","%")){b.setTextColor(accent);b.background=shape(Color.rgb(232,230,255))}
                 else if(key in listOf("sin","cos","tan","asin","acos","atan","ln","log","exp","√","∛","abs","floor","ceil","!","π","e","τ","φ","1/x","x²")){b.setTextColor(Color.rgb(194,89,85));b.background=shape(Color.rgb(255,237,235))}
-                row.addView(b,LinearLayout.LayoutParams(0,dp(51),1f).apply{marginEnd=dp(5);bottomMargin=dp(6)})
+                row.addView(b,LinearLayout.LayoutParams(0,dp(54),1f).apply{marginEnd=dp(4);bottomMargin=dp(5)})
             }
             pad.addView(row)
         }
-        scroll.addView(pad);root.addView(scroll,LinearLayout.LayoutParams(-1,0,3f))
+        scroll.addView(pad);root.addView(scroll,LinearLayout.LayoutParams(-1,0,3.2f))
         setContentView(root)
         root.alpha=0f;root.translationY=dp(18).toFloat()
         root.animate().alpha(1f).translationY(0f).setDuration(380).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
@@ -94,13 +99,13 @@ class ScientificActivity : Activity() {
     }
     private fun press(k:String){
         when(k){
-            "AC"->expression=""
+            "AC"->{expression="";pendingClosures=0}
             "DEL"->if(expression.isNotEmpty())expression=expression.dropLast(1)
             "="->{val value=try{Parser(expression,degrees).parse()}catch(_:Exception){null};if(value==null||!value.isFinite()){output.text="Invalid expression";return};expression=format(value)}
             "±"->if(expression.isNotBlank())expression=if(expression.startsWith("-"))expression.drop(1) else "-($expression)" else expression="-"
-            "sin","cos","tan","asin","acos","atan","ln","log","exp","abs","floor","ceil"->expression+=k+"("
-            "√"->expression+="sqrt("
-            "∛"->expression+="cbrt("
+            "sin","cos","tan","asin","acos","atan","ln","log","exp","abs","floor","ceil"->insertFunction(k)
+            "√"->insertFunction("sqrt")
+            "∛"->insertFunction("cbrt")
             "π"->expression+="pi"
             "e"->expression+="e"
             "τ"->expression+="tau"
@@ -109,13 +114,30 @@ class ScientificActivity : Activity() {
             "x²"->if(expression.isNotBlank())expression="($expression)^2"
             "1/x"->if(expression.isNotBlank())expression="1/($expression)"
             "Ans"->{val last=prefs.getString("sci_answer","")?:"";if(last.isNotBlank())expression+=last}
-            "÷","×","+","−"->{if(expression.isNotEmpty()&&expression.last() in listOf('+','−','×','÷'))expression=expression.dropLast(1)+k else expression+=k}
+            "÷","×","+","−"->{closePending();if(expression.isNotEmpty()&&expression.last() in listOf('+','−','×','÷'))expression=expression.dropLast(1)+k else expression+=k}
             else->expression+=k
         }
         if(k=="="){val v=try{Parser(expression,degrees).parse()}catch(_:Exception){null};if(v!=null&&v.isFinite())prefs.edit().putString("sci_answer",format(v)).apply()}
         refresh()
     }
-    private fun refresh(){input.text=expression.ifBlank{" "};val v=if(expression.isBlank())null else try{Parser(expression,degrees).parse()}catch(_:Exception){null};output.text=if(expression.isBlank())"0" else if(v!=null&&v.isFinite())format(v) else " "}
+    private fun insertFunction(name:String){insertInside("$name()");pendingClosures++}
+    private fun insertInside(value:String){val at=(expression.length-pendingClosures).coerceAtLeast(0);expression=expression.substring(0,at)+value+expression.substring(at)}
+    private fun closePending(){pendingClosures=0}
+    private fun refresh(){
+        input.text=expression.ifBlank{" "}
+        val v=if(expression.isBlank())null else try{Parser(expression,degrees).parse()}catch(_:Exception){null}
+        output.text=if(expression.isBlank())"0" else if(v!=null&&v.isFinite())(if(fractionMode)formatFraction(v) else format(v)) else " "
+    }
+    private fun formatFraction(value:Double):String{
+        val inverseAngle=Regex("(asin|acos|atan)\\(").containsMatchIn(expression)
+        val target=if(inverseAngle&&!degrees)value/PI else value
+        var bestN=target.roundToInt();var bestD=1;var bestError=abs(target-bestN)
+        for(d in 1..10000){val n=(target*d).roundToInt();val err=abs(target-n.toDouble()/d);if(err<bestError){bestError=err;bestN=n;bestD=d};if(err<1e-10)break}
+        val g=gcd(abs(bestN),bestD);val n=bestN/g;val d=bestD/g
+        val core=if(d==1)n.toString() else "$n/$d"
+        return when{inverseAngle&&!degrees->if(d==1)"${n}π" else "${n}π/$d";inverseAngle&&degrees->"$core°";else->core}
+    }
+    private fun gcd(a0:Int,b0:Int):Int{var a=a0;var b=b0;while(b!=0){val t=a%b;a=b;b=t};return if(a==0)1 else a}
     private fun format(v:Double)=try{BigDecimal.valueOf(v).stripTrailingZeros().toPlainString().take(20)}catch(_:Exception){v.toString()}
     private fun copy(){val v=output.text.toString();if(v.isBlank())return;(getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Scientific result",v));Toast.makeText(this,"Answer copied",Toast.LENGTH_SHORT).show()}
     private class Parser(private val s:String,private val deg:Boolean){
