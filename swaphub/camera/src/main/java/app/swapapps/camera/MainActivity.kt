@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
     private var capture: ImageCapture? = null
     private var camera: Camera? = null
     private var front = false
-    private var flash = false
+    private var flashMode = "OFF"
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) startCamera() else Toast.makeText(this, "Camera permission is required to take photos.", Toast.LENGTH_LONG).show()
     }
@@ -99,7 +99,8 @@ class MainActivity : ComponentActivity() {
         timerSeconds = settings.getInt("timer", 0).coerceIn(0, 10)
         gridEnabled = settings.getBoolean("grid", false)
         front = settings.getBoolean("front", false)
-        flash = settings.getBoolean("flash", false) && !front
+        flashMode = (settings.getString("flash_mode", if (settings.getBoolean("flash", false)) "ON" else "OFF") ?: "OFF").let { if (it in listOf("OFF", "AUTO", "ON")) it else "OFF" }
+        if (front) flashMode = "OFF"
         exposureIndex = settings.getInt("exposure", 0)
         currentZoom = settings.getFloat("zoom", 1f).coerceAtLeast(1f)
         buildUi()
@@ -233,7 +234,7 @@ class MainActivity : ComponentActivity() {
         zoomRow.addView(zoomWheel, LinearLayout.LayoutParams(dp(92), dp(92)))
         bottom.addView(zoomRow, LinearLayout.LayoutParams(-1, dp(96)).apply { bottomMargin = dp(2) })
         val toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        toolRow.addView(label("GRID", 10f, Color.WHITE, true).apply { setPadding(dp(12), dp(6), dp(12), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { gridEnabled = !gridEnabled; gridOverlay.visibility = if (gridEnabled) View.VISIBLE else View.GONE } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        toolRow.addView(label("GRID", 10f, Color.WHITE, true).apply { setPadding(dp(12), dp(6), dp(12), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { gridEnabled = !gridEnabled; settings.edit().putBoolean("grid", gridEnabled).apply(); gridOverlay.visibility = if (gridEnabled) View.VISIBLE else View.GONE } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         toolRow.addView(label("EXPOSURE −", 10f, Color.WHITE, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { changeExposure(-1) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
         toolRow.addView(label("EXPOSURE +", 10f, Color.WHITE, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { changeExposure(1) } })
         bottom.addView(toolRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
@@ -300,7 +301,7 @@ class MainActivity : ComponentActivity() {
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 capture = ImageCapture.Builder()
                     .setCaptureMode(if (cameraMode == "NIGHT" || cameraMode == "PORTRAIT" || cameraMode == "DOCUMENT") ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setFlashMode(if (flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF)
+                    .setFlashMode(when (flashMode) { "AUTO" -> ImageCapture.FLASH_MODE_AUTO; "ON" -> ImageCapture.FLASH_MODE_ON; else -> ImageCapture.FLASH_MODE_OFF })
                     .build()
                 val recorder = Recorder.Builder().setQualitySelector(
                     QualitySelector.fromOrderedList(
@@ -371,8 +372,7 @@ class MainActivity : ComponentActivity() {
             "PORTRAIT" -> "PORTRAIT PRESET  •  QUALITY CAPTURE"
             else -> "$mode MODE"
         }
-        flashButton.isEnabled = mode != "VIDEO" && !front
-        flashButton.alpha = if (flashButton.isEnabled) 1f else .4f
+        updateFlashUi()
         timerButton.isEnabled = mode != "VIDEO"
         timerButton.alpha = if (timerButton.isEnabled) 1f else .4f
         modeLabel.text = "$mode MODE  •  $selectedFilter FILTER"
@@ -390,6 +390,7 @@ class MainActivity : ComponentActivity() {
         val range = state.exposureCompensationRange
         exposureIndex = (exposureIndex + delta).coerceIn(range.lower, range.upper)
         camera?.cameraControl?.setExposureCompensationIndex(exposureIndex)
+        settings.edit().putInt("exposure", exposureIndex).apply()
     }
 
     private fun startVideo() {
@@ -427,15 +428,26 @@ class MainActivity : ComponentActivity() {
     private fun stopVideo() { recording?.stop(); recording = null }
 
     private fun toggleFlash() {
-        flash = !flash
-        settings.edit().putBoolean("flash", flash).apply()
-        capture?.flashMode = if (flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+        flashMode = when (flashMode) { "OFF" -> "AUTO"; "AUTO" -> "ON"; else -> "OFF" }
+        settings.edit().putString("flash_mode", flashMode).putBoolean("flash", flashMode == "ON").apply()
+        capture?.flashMode = when (flashMode) {
+            "AUTO" -> ImageCapture.FLASH_MODE_AUTO
+            "ON" -> ImageCapture.FLASH_MODE_ON
+            else -> ImageCapture.FLASH_MODE_OFF
+        }
         updateFlashUi()
+        Toast.makeText(this, "Flash: $flashMode", Toast.LENGTH_SHORT).show()
     }
 
     private fun updateFlashUi() {
-        flashButton.text = if (flash) "ϟ  ON" else "ϟ  OFF"
-        flashButton.background = rounded(if (flash) 0xFF526F37.toInt() else 0x55333333, 30)
+        if (!::flashButton.isInitialized) return
+        flashButton.text = "ϟ  $flashMode"
+        val tint = when (flashMode) {
+            "AUTO" -> 0xFF465E83.toInt()
+            "ON" -> 0xFF526F37.toInt()
+            else -> 0x55333333
+        }
+        flashButton.background = rounded(tint, 30)
         flashButton.isEnabled = !front && cameraMode != "VIDEO"
         flashButton.alpha = if (flashButton.isEnabled) 1f else 0.45f
     }
@@ -443,7 +455,7 @@ class MainActivity : ComponentActivity() {
     private fun switchCamera() {
         front = !front
         settings.edit().putBoolean("front", front).apply()
-        if (front) flash = false
+        if (front) { flashMode = "OFF"; settings.edit().putString("flash_mode", flashMode).putBoolean("flash", false).apply() }
         startCamera()
     }
 
@@ -646,7 +658,7 @@ class MainActivity : ComponentActivity() {
             panel.addView(row,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
         }
         item("Switch camera","Change front or rear camera"){switchCamera()}
-        item("Flash","Turn flash on or off"){toggleFlash()}
+        item("Flash: $flashMode","Cycle OFF, AUTO and ON"){toggleFlash()}
         item("Timer","Cycle off, 3, 5 and 10 seconds"){cycleTimer()}
         item("Grid overlay","Toggle composition grid"){gridEnabled=!gridEnabled;settings.edit().putBoolean("grid",gridEnabled).apply();gridOverlay.visibility=if(gridEnabled)View.VISIBLE else View.GONE}
         item("Open gallery","View saved photos and videos"){openGallery()}
@@ -668,7 +680,8 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         settings.edit().putString("mode", cameraMode).putString("filter", selectedFilter)
             .putInt("timer", timerSeconds).putBoolean("grid", gridEnabled).putBoolean("front", front)
-            .putBoolean("flash", flash).putInt("exposure", exposureIndex).putFloat("zoom", currentZoom).apply()
+            .putBoolean("flash", flashMode == "ON").putString("flash_mode", flashMode)
+            .putInt("exposure", exposureIndex).putFloat("zoom", currentZoom).apply()
         super.onPause()
     }
 

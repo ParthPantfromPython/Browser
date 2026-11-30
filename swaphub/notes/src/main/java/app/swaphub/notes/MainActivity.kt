@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private var pinAction: TextView? = null
     private var writing = false
     private var oldestFirst = false
+    private var editorTextSize = 17f
     private val ink = Color.rgb(31, 35, 52)
     private val muted = Color.rgb(119, 124, 143)
     private val purple = Color.rgb(99, 87, 224)
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = page
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         oldestFirst = prefs.getBoolean("oldest_first", false)
+        editorTextSize = prefs.getFloat("editor_text_size", 17f).coerceIn(14f, 26f)
         loadNotes()
         showHome()
     }
@@ -156,7 +158,7 @@ class MainActivity : ComponentActivity() {
         brandColumn.addView(label("A little room to think", 12f, muted))
         top.addView(brandColumn, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(action("Auto Notes") { showAutoNotes() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        top.addView(action("+ Note", true) { openEditor(null) })
+        top.addView(action("+ Note", true) { chooseNoteTemplate() })
         root.addView(top)
 
         val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
@@ -254,6 +256,22 @@ class MainActivity : ComponentActivity() {
         root.animate().alpha(1f).translationY(0f).setDuration(360).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
+    private fun chooseNoteTemplate() {
+        val templates = arrayOf("Blank note", "Study notes", "Meeting notes", "To-do list")
+        AlertDialog.Builder(this)
+            .setTitle("Start a new note")
+            .setItems(templates) { _, which ->
+                val note = when (which) {
+                    1 -> Note(UUID.randomUUID().toString(), "Study Notes", "TOPIC\n\nKey ideas\n• \n\nQuestions\n• \n\nRevision checklist\n☐ ", System.currentTimeMillis(), false, notes.size % 4)
+                    2 -> Note(UUID.randomUUID().toString(), "Meeting Notes", "DATE\n\nAgenda\n• \n\nDiscussion\n• \n\nDecisions\n• \n\nAction items\n☐ ", System.currentTimeMillis(), false, notes.size % 4)
+                    3 -> Note(UUID.randomUUID().toString(), "To-do List", "☐ \n☐ \n☐ ", System.currentTimeMillis(), false, notes.size % 4)
+                    else -> null
+                }
+                openEditor(note)
+            }
+            .show()
+    }
+
     private fun noteCard(note: Note): View {
         val colors = intArrayOf(Color.rgb(235, 234, 255), Color.rgb(255, 240, 230), Color.rgb(229, 246, 238), Color.rgb(252, 235, 242))
         val box = LinearLayout(this).apply {
@@ -286,7 +304,8 @@ class MainActivity : ComponentActivity() {
         }
         val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         toolbar.addView(action("‹  Notes") { closeEditor() })
-        if (note != null) toolbar.addView(action("Delete") { deleteCurrent() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+        if (note != null) toolbar.addView(action("Copy") { duplicateCurrent() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) })
+        if (note != null) toolbar.addView(action("Delete") { deleteCurrent() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) })
         pinAction = action(if (current!!.pinned) "★ Pinned" else "☆ Pin") { togglePin() }
         toolbar.addView(pinAction, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
         val spacer = View(this)
@@ -310,6 +329,9 @@ class MainActivity : ComponentActivity() {
         val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         tools.addView(action("☐ Checklist") { insertAtCursor("☐ ") }, LinearLayout.LayoutParams(dp(96), -2).apply { marginEnd = dp(5) })
         tools.addView(action("• Bullet") { insertAtCursor("• ") }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
+        tools.addView(action("Date") { insertAtCursor(SimpleDateFormat("d MMM yyyy • h:mm a", Locale.getDefault()).format(Date())) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
+        tools.addView(action("A−") { adjustEditorTextSize(-1f) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
+        tools.addView(action("A+") { adjustEditorTextSize(1f) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
         tools.addView(action("Color") { cycleNoteColor() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
         tools.addView(action("Share") { shareCurrentNote() }, LinearLayout.LayoutParams(0, -2, 1f))
         val toolScroll = android.widget.HorizontalScrollView(this).apply {
@@ -320,7 +342,7 @@ class MainActivity : ComponentActivity() {
         root.addView(View(this).apply { setBackgroundColor(Color.rgb(226, 228, 237)) }, LinearLayout.LayoutParams(-1, dp(1)))
         bodyField = EditText(this).apply {
             hint = "Start with a sentence, a list, or anything on your mind..."
-            textSize = 17f
+            textSize = editorTextSize
             setTextColor(ink)
             setHintTextColor(Color.rgb(177, 179, 191))
             gravity = Gravity.TOP
@@ -356,6 +378,29 @@ class MainActivity : ComponentActivity() {
         field.requestFocus()
     }
 
+    private fun adjustEditorTextSize(delta: Float) {
+        editorTextSize = (editorTextSize + delta).coerceIn(14f, 26f)
+        prefs.edit().putFloat("editor_text_size", editorTextSize).apply()
+        bodyField?.textSize = editorTextSize
+    }
+
+    private fun duplicateCurrent() {
+        saveEditor()
+        val source = current ?: return
+        val duplicate = source.copy(
+            id = UUID.randomUUID().toString(),
+            title = (source.title.ifBlank { "Untitled note" }) + " (copy)",
+            updated = System.currentTimeMillis(),
+            pinned = false,
+            color = (source.color + 1) % 4
+        )
+        notes.add(duplicate)
+        persistNotes()
+        writing = false
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(bodyField?.windowToken, 0)
+        openEditor(duplicate)
+    }
+
     private fun cycleNoteColor() {
         val old = current ?: return
         current = old.copy(color = (old.color + 1) % 4, updated = System.currentTimeMillis())
@@ -389,7 +434,8 @@ class MainActivity : ComponentActivity() {
             if (index >= 0) notes[index] = updated else notes.add(updated)
             persistNotes()
             val wordCount = body.trim().split(Regex("\\s+")).count { it.isNotBlank() }
-            editorStatus?.text = "Saved · $wordCount words · ${body.length} characters"
+            val readingMinutes = if (wordCount == 0) 0 else (wordCount + 199) / 200
+            editorStatus?.text = "Saved · $wordCount words · ${body.length} characters · $readingMinutes min read"
         } else if (index >= 0) {
             notes.removeAt(index)
             persistNotes()

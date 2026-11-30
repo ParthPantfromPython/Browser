@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONArray
 import java.math.BigDecimal
+import java.util.Locale
 import kotlin.math.*
 
 class MainActivity : Activity() {
@@ -27,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var historyView: TextView
     private val history = mutableListOf<String>()
     private var memory = 0.0
+    private var lastAnswer = "0"
     private var angleDegrees = true
     private lateinit var angleButton: TextView
     private val page = Color.rgb(246, 247, 252)
@@ -43,6 +45,7 @@ class MainActivity : Activity() {
         loadHistory()
         angleDegrees = prefs.getBoolean("degrees", true)
         memory = java.lang.Double.longBitsToDouble(prefs.getLong("memory", 0L))
+        lastAnswer = prefs.getString("last_answer", "0") ?: "0"
         buildScreen()
         refresh()
     }
@@ -79,6 +82,7 @@ class MainActivity : Activity() {
             "Scientific" to { startActivity(android.content.Intent(this, ScientificActivity::class.java)) },
             "% Tools" to { startActivity(android.content.Intent(this, PercentageActivity::class.java)) },
             "Graph" to { startActivity(android.content.Intent(this, GraphActivity::class.java)) },
+            "Ans" to { insertAnswer() },
             "Convert" to { startActivity(android.content.Intent(this, UnitConverterActivity::class.java)) },
             "History" to { showHistory() }
         ).forEach { (name, action) -> shortcuts.addView(chip(name, action), LinearLayout.LayoutParams(-2, dp(42)).apply { marginEnd = dp(7) }) }
@@ -227,6 +231,8 @@ class MainActivity : Activity() {
                     saveHistory()
                 }
                 expression = answer
+                lastAnswer = answer
+                prefs.edit().putString("last_answer", answer).apply()
             }
             "±" -> toggleSign()
             "(" -> expression += "("
@@ -253,6 +259,15 @@ class MainActivity : Activity() {
                 if (expression == "0") expression = key else expression += key
             }
         }
+        refresh()
+    }
+
+    private fun insertAnswer() {
+        val answer = prefs.getString("last_answer", lastAnswer) ?: lastAnswer
+        if (answer.isBlank()) return
+        val previous = expression.lastOrNull()
+        val separator = if (previous?.isDigit() == true || previous == ')' || previous == '.') "×" else ""
+        expression += separator + answer
         refresh()
     }
 
@@ -288,7 +303,8 @@ class MainActivity : Activity() {
     private fun format(value: Double): String {
         if (!value.isFinite()) return "Error"
         return try {
-            BigDecimal.valueOf(value).stripTrailingZeros().toPlainString().take(18)
+            val plain = BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+            if (plain.length <= 18) plain else String.format(Locale.US, "%.10g", value)
         } catch (_: Exception) { value.toString() }
     }
 
@@ -445,6 +461,14 @@ class MainActivity : Activity() {
                 index++
             }
             if (start == index) throw IllegalArgumentException("Number expected")
+            if (index < source.length && (source[index] == 'e' || source[index] == 'E')) {
+                val exponentMark = index
+                index++
+                if (peek() == '+' || peek() == '−' || peek() == '-') index++
+                val exponentStart = index
+                while (peek()?.isDigit() == true) index++
+                if (exponentStart == index) index = exponentMark
+            }
             return source.substring(start, index).toDouble()
         }
         private fun peek(): Char? = if (index < source.length) source[index] else null
