@@ -111,16 +111,17 @@ class ScientificActivity : Activity() {
             "sin","cos","tan","asin","acos","atan","ln","log","exp","abs","floor","ceil"->insertFunction(k)
             "√"->insertFunction("sqrt")
             "∛"->insertFunction("cbrt")
-            "π"->expression+="pi"
-            "e"->expression+="e"
-            "τ"->expression+="tau"
-            "φ"->expression+="phi"
-            "xʸ"->expression+="^"
+            "π"->insertInside("pi")
+            "e"->insertInside("e")
+            "τ"->insertInside("tau")
+            "φ"->insertInside("phi")
+            "xʸ"->insertInside("^")
             "x²"->if(expression.isNotBlank())expression="($expression)^2"
             "1/x"->if(expression.isNotBlank())expression="1/($expression)"
-            "Ans"->{val last=prefs.getString("sci_answer","")?:"";if(last.isNotBlank())expression+=last}
+            "Ans"->{val last=prefs.getString("sci_answer","")?:"";if(last.isNotBlank())insertInside(last)}
+            ")"->{if(pendingClosures>0){val at=expression.length-pendingClosures;expression=expression.removeRange(at,at+1);pendingClosures--}else expression+=")"}
             "÷","×","+","−"->{closePending();if(expression.isNotEmpty()&&expression.last() in listOf('+','−','×','÷'))expression=expression.dropLast(1)+k else expression+=k}
-            else->expression+=k
+            else->insertInside(k)
         }
         if(k=="="){val v=try{Parser(expression,degrees).parse()}catch(_:Exception){null};if(v!=null&&v.isFinite())prefs.edit().putString("sci_answer",format(v)).apply()}
         refresh()
