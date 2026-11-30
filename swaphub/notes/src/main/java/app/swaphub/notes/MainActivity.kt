@@ -8,12 +8,8 @@ import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.provider.OpenableColumns
-import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.text.Html
 import java.io.File
 import java.net.HttpURLConnection
@@ -23,6 +19,7 @@ import kotlin.math.min
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import androidx.core.content.FileProvider
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
@@ -77,32 +74,32 @@ class MainActivity : ComponentActivity() {
         val name = pendingMediaName
         val transcript = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
         if (uri != null) {
-            val base = "SOURCE FILE\n" + name + "\nMIME TYPE\n" + pendingMediaMime + "\nATTACHMENT URI\n" + uri.toString()
+            val base = "SOURCE FILE\n" + name + "\nMIME TYPE\n" + pendingMediaMime + "\nATTACHMENT URI\n" + uri.toString() + if (pendingMediaExtra.isBlank()) "" else "\n" + pendingMediaExtra
             val body = if (transcript.isNotBlank()) base + "\n\nTRANSCRIPT\n" + transcript else base + "\n\nTRANSCRIPT\nNo transcript was returned by the device speech service. The media reference is kept in this note."
             createAutoNote(name.substringBeforeLast('.', name).ifBlank { "Media notes" }, body)
         }
         pendingMediaUri = null
         pendingMediaName = ""
         pendingMediaMime = ""
+        pendingMediaExtra = ""
         autoNotesStatus?.text = if (transcript.isNotBlank()) "Transcript added to your notes." else "Media attached. This device did not return a transcript."
     }
     private val meetingPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startMeetingRecording() else autoNotesStatus?.text = "Microphone permission is needed to record a meeting."
     }
     private val importExecutor = Executors.newSingleThreadExecutor()
-    private val recognitionHandler = Handler(Looper.getMainLooper())
     private var autoNotesOpen = false
     private var autoNotesStatus: TextView? = null
     private var meetingRecordButton: TextView? = null
     private var meetingRecorder: MediaRecorder? = null
-    private var meetingRecognizer: SpeechRecognizer? = null
     private var meetingRecording = false
     private var meetingFile: File? = null
-    private val meetingTranscript = StringBuilder()
     private var lastMeetingFile: String = ""
     private var pendingMediaUri: Uri? = null
     private var pendingMediaName = ""
     private var pendingMediaMime = ""
+    private var pendingMediaExtra = ""
+    private var meetingPlayer: MediaPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -545,15 +542,16 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onBackPressed() {
-        if (meetingRecording) finishMeetingRecording(true)
+        if (meetingRecording) { finishMeetingRecording(true); showHome() }
         else if (current != null) closeEditor()
         else if (autoNotesOpen) showHome()
         else super.onBackPressed()
     }
 
     override fun onDestroy() {
-        if (meetingRecording) finishMeetingRecording(true)
-        try { meetingRecognizer?.destroy() } catch (_: Exception) {}
+        if (meetingRecording) finishMeetingRecording(true, false)
+        try { meetingPlayer?.release() } catch (_: Exception) {}
+        meetingPlayer = null
         importExecutor.shutdown()
         super.onDestroy()
     }
@@ -594,7 +592,7 @@ class MainActivity : ComponentActivity() {
             autoSourcePicker.launch(arrayOf("application/pdf", "audio/*", "video/*", "text/plain", "text/*"))
         }, LinearLayout.LayoutParams(-1, -2))
         content.addView(label("MEETING RECORDER", 11f, purple, true).apply { setPadding(0, dp(24), 0, dp(8)) })
-        content.addView(label("Records microphone audio to an app-private meeting file. Live text is added when an Android speech-recognition service is available.", 13f, muted).apply { setPadding(0, 0, 0, dp(10)) })
+        content.addView(label("Records meeting audio first, then asks Android speech recognition to transcribe the saved audio if the installed service supports file input.", 13f, muted).apply { setPadding(0, 0, 0, dp(10)) })
         meetingRecordButton = action(if (meetingRecording) "■ Stop & save meeting" else "● Start meeting recording", !meetingRecording) {
             if (meetingRecording) finishMeetingRecording(true) else {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startMeetingRecording()
@@ -613,7 +611,7 @@ class MainActivity : ComponentActivity() {
         }
         content.addView(autoNotesStatus, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
         content.addView(label("NOTES WORKFLOW", 11f, purple, true).apply { setPadding(0, dp(22), 0, dp(7)) })
-        content.addView(label("• PDFs: extract selectable text and place it into a new note.\n• Video links: fetch public YouTube captions when available; otherwise save the link and page details.\n• Audio/video files: attach a persistent file reference and ask the installed speech service to transcribe when it supports audio-file input.\n• Meetings: save an audio recording and collect live speech results when available.", 13f, muted))
+        content.addView(label("• PDFs: extract selectable text and place it into a new note.\n• Video links: fetch public YouTube captions when available; otherwise save the link and page details.\n• Audio/video files: attach a persistent file reference and ask the installed speech service to transcribe when it supports audio-file input.\n• Meetings: save the audio first, then request a transcript from a compatible Android speech service.", 13f, muted))
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
@@ -714,10 +712,10 @@ class MainActivity : ComponentActivity() {
     private fun autoNoteBody(kind: String, source: String, text: String): String {
         val clean = text.trim()
         val sentences = clean.replace(Regex("\\s+"), " ").split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
-        val outline = sentences.take(5).joinToString("\n") { "• " + it.take(260) }
-        return "SOURCE TYPE\n" + kind + "\nSOURCE REFERENCE\n" + source +
-            "\n\nQUICK OUTLINE\n" + if (outline.isBlank()) "No outline could be generated from the extracted text." else outline +
-            "\n\nEXTRACTED CONTENT\n" + clean
+        val outline = sentences.take(5).joinToString("\\n") { "• " + it.take(260) }
+        val outlineText = if (outline.isBlank()) "No outline could be generated from the extracted text." else outline
+        return "SOURCE TYPE\\n" + kind + "\\nSOURCE REFERENCE\\n" + source +
+            "\\n\\nQUICK OUTLINE\\n" + outlineText + "\\n\\nEXTRACTED CONTENT\\n" + clean
     }
 
     private fun processAutoLink(link: String) {
@@ -732,7 +730,7 @@ class MainActivity : ComponentActivity() {
                 val videoId = Regex("(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})").find(link)?.groupValues?.get(1)
                     ?: Regex("[?&]v=([A-Za-z0-9_-]{11})").find(link)?.groupValues?.get(1)
                 val captions = if (videoId != null) fetchYouTubeCaptions(videoId) else ""
-                val metadata = fetchPageDetails(link)
+                val metadata = try { fetchPageDetails(link) } catch (_: Exception) { Pair("", "") }
                 val title = metadata.first.ifBlank { if (videoId != null) "YouTube video notes" else parsed.host ?: "Link notes" }
                 val body = if (captions.isNotBlank()) {
                     autoNoteBody("Video captions", link, captions)
@@ -752,10 +750,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun fetchYouTubeCaptions(id: String): String {
-        val endpoints = listOf(
-            "https://www.youtube.com/api/timedtext?v=" + id + "&lang=en&kind=asr&fmt=srv3",
-            "https://www.youtube.com/api/timedtext?v=" + id + "&lang=en&fmt=srv3"
-        )
+        val languages = listOf(Locale.getDefault().language, "en", "hi").distinct()
+        val endpoints = languages.flatMap { language ->
+            listOf(
+                "https://www.youtube.com/api/timedtext?v=" + id + "&lang=" + language + "&kind=asr&fmt=srv3",
+                "https://www.youtube.com/api/timedtext?v=" + id + "&lang=" + language + "&fmt=srv3"
+            )
+        }
         for (endpoint in endpoints) {
             try {
                 val connection = URL(endpoint).openConnection() as HttpURLConnection
@@ -806,13 +807,11 @@ class MainActivity : ComponentActivity() {
             meetingFile = file
             lastMeetingFile = file.absolutePath
             prefs.edit().putString("last_meeting_file", lastMeetingFile).apply()
-            meetingTranscript.setLength(0)
             meetingRecording = true
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             meetingRecordButton?.text = "■ Stop & save meeting"
             meetingRecordButton?.background = shape(Color.rgb(255, 232, 232), 15)
-            autoNotesStatus?.text = "Recording meeting audio… starting live transcription where supported."
-            startMeetingTranscription()
+            autoNotesStatus?.text = "Recording meeting audio. Transcription will be attempted after you stop recording."
         } catch (e: Exception) {
             meetingRecorder?.release()
             meetingRecorder = null
@@ -820,68 +819,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startMeetingTranscription() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            autoNotesStatus?.text = "Audio recording is active. No speech-recognition service is installed, so transcript will be empty."
-            return
-        }
-        try {
-            meetingRecognizer = if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-            else SpeechRecognizer.createSpeechRecognizer(this)
-            meetingRecognizer?.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {}
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
-                override fun onError(error: Int) { scheduleMeetingListening() }
-                override fun onResults(results: Bundle?) {
-                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    if (text.isNotBlank()) meetingTranscript.append(text.trim()).append(" ")
-                    updateMeetingStatus()
-                    scheduleMeetingListening()
-                }
-                override fun onPartialResults(partialResults: Bundle?) {
-                    val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    if (text.isNotBlank()) autoNotesStatus?.text = "Recording • " + text.take(140)
-                }
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            })
-            scheduleMeetingListening()
-        } catch (_: Exception) {
-            autoNotesStatus?.text = "Audio recording is active. Live transcription is not supported by this speech service."
-        }
-    }
-
-    private fun scheduleMeetingListening() {
-        if (!meetingRecording || meetingRecognizer == null) return
-        recognitionHandler.postDelayed({
-            if (meetingRecording) {
-                try {
-                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    }
-                    meetingRecognizer?.startListening(intent)
-                } catch (_: Exception) {}
-            }
-        }, 450L)
-    }
-
-    private fun updateMeetingStatus() {
-        autoNotesStatus?.text = "Recording • " + meetingTranscript.toString().trim().takeLast(180)
-    }
-
-    private fun finishMeetingRecording(saveNote: Boolean) {
+    private fun finishMeetingRecording(saveNote: Boolean, requestTranscript: Boolean = true) {
         if (!meetingRecording) return
         meetingRecording = false
-        recognitionHandler.removeCallbacksAndMessages(null)
-        try { meetingRecognizer?.cancel() } catch (_: Exception) {}
-        try { meetingRecognizer?.destroy() } catch (_: Exception) {}
-        meetingRecognizer = null
         var recorderError = false
         try { meetingRecorder?.stop() } catch (_: Exception) { recorderError = true }
         try { meetingRecorder?.reset() } catch (_: Exception) {}
@@ -890,14 +830,40 @@ class MainActivity : ComponentActivity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         meetingRecordButton?.text = "● Start meeting recording"
         meetingRecordButton?.background = shape(Color.rgb(237, 236, 255), 15)
-        val transcript = meetingTranscript.toString().trim()
-        val filePath = meetingFile?.absolutePath.orEmpty()
-        if (saveNote) {
-            val body = "MEETING RECORDING\n" + Date().toString() + "\nAUDIO FILE\n" + filePath +
-                "\n\nTRANSCRIPT\n" + if (transcript.isBlank()) "No speech transcript was returned. The audio recording is still saved." else transcript
-            createAutoNote("Meeting • " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date()), body)
-            autoNotesStatus?.text = if (recorderError) "Recording stopped, but the file may be incomplete." else "Meeting recording and available transcript saved as a note."
+        val file = meetingFile
+        if (!saveNote || file == null || !file.exists() || file.length() == 0L) {
+            autoNotesStatus?.text = if (recorderError) "The recording could not be finalized." else "Recording stopped."
+            return
         }
+        if (requestTranscript && Build.VERSION.SDK_INT >= 31) {
+            try {
+                val contentUri = FileProvider.getUriForFile(this, packageName + ".files", file)
+                pendingMediaUri = contentUri
+                pendingMediaName = file.name
+                pendingMediaMime = "audio/mp4"
+                pendingMediaExtra = "MEETING AUDIO FILE PATH\\n" + file.absolutePath
+                val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                    putExtra(RecognizerIntent.EXTRA_AUDIO_INJECT_SOURCE, contentUri)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                autoNotesStatus?.text = "Recording saved. Asking Android's speech service to transcribe the audio…"
+                mediaTranscription.launch(speech)
+                return
+            } catch (_: Exception) {
+                pendingMediaUri = null
+                pendingMediaName = ""
+                pendingMediaMime = ""
+                pendingMediaExtra = ""
+            }
+        }
+        val body = "MEETING RECORDING\\n" + Date().toString() + "\\nAUDIO FILE\\n" + file.absolutePath +
+            "\\n\\nTRANSCRIPT\\nThe audio is saved. File transcription was not available from the installed speech service on this Android version."
+        createAutoNote("Meeting • " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date()), body)
+        autoNotesStatus?.text = if (recorderError) "Recording stopped, but the file may be incomplete." else "Meeting audio saved as a note."
     }
 
     private fun playLatestMeeting() {
@@ -907,11 +873,12 @@ class MainActivity : ComponentActivity() {
             return
         }
         try {
-            val player = MediaPlayer()
-            player.setDataSource(path)
-            player.setOnPreparedListener { it.start(); autoNotesStatus?.text = "Playing latest meeting recording…" }
-            player.setOnCompletionListener { it.release(); autoNotesStatus?.text = "Playback finished." }
-            player.prepareAsync()
+            meetingPlayer?.release()
+            meetingPlayer = MediaPlayer()
+            meetingPlayer?.setDataSource(path)
+            meetingPlayer?.setOnPreparedListener { it.start(); autoNotesStatus?.text = "Playing latest meeting recording…" }
+            meetingPlayer?.setOnCompletionListener { it.release(); meetingPlayer = null; autoNotesStatus?.text = "Playback finished." }
+            meetingPlayer?.prepareAsync()
         } catch (e: Exception) {
             autoNotesStatus?.text = "Could not play recording: " + (e.message ?: "playback error")
         }
