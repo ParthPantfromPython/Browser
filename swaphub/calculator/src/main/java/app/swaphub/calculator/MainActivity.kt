@@ -65,7 +65,7 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(15), dp(18), dp(13))
+            setPadding(dp(16), dp(10), dp(16), dp(8))
             setBackgroundColor(page)
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -83,7 +83,7 @@ class MainActivity : Activity() {
             "History" to { showHistory() }
         ).forEach { (name, action) -> shortcuts.addView(chip(name, action), LinearLayout.LayoutParams(-2, dp(42)).apply { marginEnd = dp(7) }) }
         val shortcutScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(shortcuts) }
-        root.addView(shortcutScroll, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
+        root.addView(shortcutScroll, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(3) })
 
         val display = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -108,15 +108,15 @@ class MainActivity : Activity() {
             setPadding(0, dp(5), 0, 0)
         })
         root.addView(display, LinearLayout.LayoutParams(-1, 0, 1f).apply {
-            topMargin = dp(18)
-            bottomMargin = dp(15)
+            topMargin = dp(9)
+            bottomMargin = dp(8)
         })
 
         val memoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("MC", "MR", "M+", "M−").forEach { key ->
-            memoryRow.addView(chip(key) { memoryPress(key) }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+            memoryRow.addView(chip(key) { memoryPress(key) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(5) })
         }
-        root.addView(memoryRow, LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(memoryRow, LinearLayout.LayoutParams(-1, dp(44)))
         val keys = listOf(
             listOf("(", ")", "π", "x²"),
             listOf("AC", "DEL", "%", "÷"),
@@ -130,17 +130,17 @@ class MainActivity : Activity() {
             rowKeys.forEach { key ->
                 val view = keyView(key)
                 row.addView(view, LinearLayout.LayoutParams(0, 0, 1f).apply {
-                    height = dp(61)
+                    height = dp(66)
                     marginEnd = dp(5)
-                    bottomMargin = dp(8)
+                    bottomMargin = dp(5)
                 })
             }
-            root.addView(row, LinearLayout.LayoutParams(-1, dp(69)))
+            root.addView(row, LinearLayout.LayoutParams(-1, dp(72)))
         }
 
         historyView = text("Your calculations stay on this phone.", 11f, muted).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(4), 0, 0)
+            setPadding(0, dp(1), 0, 0)
         }
         root.addView(historyView)
         setContentView(root)
