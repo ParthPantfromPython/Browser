@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.RectF
 import android.net.Uri
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -39,7 +40,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.HorizontalScrollView
 import android.widget.TextView
-import android.widget.SeekBar
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,15 +52,15 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import kotlin.math.*
 
 class MainActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var flashButton: TextView
     private lateinit var shutter: View
-    private lateinit var zoomLabel: TextView
+    private lateinit var zoomWheel: ZoomWheel
     private var maxZoom = 1f
     private var currentZoom = 1f
-    private lateinit var zoomBar: SeekBar
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
     private var cameraMode = "PHOTO"
@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var gridOverlay: GridOverlay
     private lateinit var filterOverlay: FilterOverlay
     private var selectedFilter = "ORIGINAL"
-    private val filterNames = listOf("ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "VINTAGE", "DREAM", "NOIR", "SUNSET", "GOLDEN", "FADE", "SEPIA", "MINT", "LAVENDER")
+    private val filterNames = listOf("ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "VINTAGE", "DREAM", "NOIR", "SUNSET", "GOLDEN", "FADE", "SEPIA", "MINT", "LAVENDER", "TEAL", "CYBER", "ARCTIC", "ROSE", "AUTUMN", "CINEMA", "PORTRAIT", "CRISP", "MOODY", "POLAROID")
     private var capture: ImageCapture? = null
     private var camera: Camera? = null
     private var front = false
@@ -220,27 +220,18 @@ class MainActivity : ComponentActivity() {
         }
         filterScroll.addView(filterRow)
         bottom.addView(filterScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
-        val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        zoomLabel = label("1.0×", 11f, Color.WHITE, true)
-        zoomRow.addView(zoomLabel, LinearLayout.LayoutParams(dp(88), -2))
-        zoomBar = SeekBar(this).apply {
-            max = 1000
-            progress = 0
-            progressTintList = android.content.res.ColorStateList.valueOf(0xFFB8F48A.toInt())
-            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    val limit = zoomLimit()
-                    val ratio = if (limit <= 1f) 1f else 1f + (limit - 1f) * progress / 1000f
-                    currentZoom = ratio
-                    applyZoom(ratio)
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
+        val zoomRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(2), 0, dp(2))
         }
-        zoomRow.addView(zoomBar, LinearLayout.LayoutParams(0, dp(34), 1f))
-        bottom.addView(zoomRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
+        zoomWheel = ZoomWheel(this) { ratio ->
+            currentZoom = ratio
+            applyZoom(ratio)
+        }
+        zoomWheel.update(currentZoom, zoomLimit(), currentZoom > maxZoom + 0.05f && cameraMode != "VIDEO")
+        zoomRow.addView(zoomWheel, LinearLayout.LayoutParams(dp(92), dp(92)))
+        bottom.addView(zoomRow, LinearLayout.LayoutParams(-1, dp(96)).apply { bottomMargin = dp(2) })
         val toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         toolRow.addView(label("GRID", 10f, Color.WHITE, true).apply { setPadding(dp(12), dp(6), dp(12), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { gridEnabled = !gridEnabled; gridOverlay.visibility = if (gridEnabled) View.VISIBLE else View.GONE } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         toolRow.addView(label("EXPOSURE −", 10f, Color.WHITE, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { changeExposure(-1) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
@@ -334,7 +325,7 @@ class MainActivity : ComponentActivity() {
                     camera?.cameraControl?.setExposureCompensationIndex(exposureIndex)
         settings.edit().putInt("exposure", exposureIndex).apply()
                 }
-                if (::zoomLabel.isInitialized) applyZoom(currentZoom)
+                if (::zoomWheel.isInitialized) applyZoom(currentZoom)
                 updateFlashUi()
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not start the camera. Please try again.", Toast.LENGTH_LONG).show()
@@ -357,12 +348,8 @@ class MainActivity : ComponentActivity() {
             previewView.scaleX = extraCrop
             previewView.scaleY = extraCrop
         }
-        if (::zoomLabel.isInitialized) {
-            val suffix = if (currentZoom > maxZoom + 0.05f && cameraMode != "VIDEO") " DIG" else ""
-            zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", currentZoom) + suffix
-        }
-        if (::zoomBar.isInitialized && limit > 1f) {
-            zoomBar.progress = (((currentZoom - 1f) / (limit - 1f)) * zoomBar.max).toInt().coerceIn(0, zoomBar.max)
+        if (::zoomWheel.isInitialized) {
+            zoomWheel.update(currentZoom, limit, currentZoom > maxZoom + 0.05f && cameraMode != "VIDEO")
         }
     }
 
@@ -586,6 +573,51 @@ class MainActivity : ComponentActivity() {
             "LAVENDER" -> matrix.set(floatArrayOf(
                 1.08f,0f,0f,0f,10f, 0f,.92f,0f,0f,0f, 0f,0f,1.14f,0f,16f, 0f,0f,0f,1f,0f
             ))
+            "TEAL" -> matrix.set(floatArrayOf(
+                .86f,0f,0f,0f,-2f, 0f,1.04f,0f,0f,4f, 0f,0f,1.18f,0f,12f, 0f,0f,0f,1f,0f
+            ))
+            "CYBER" -> matrix.set(floatArrayOf(
+                1.22f,0f,0f,0f,10f, 0f,.84f,0f,0f,0f, 0f,0f,1.2f,0f,16f, 0f,0f,0f,1f,0f
+            ))
+            "ARCTIC" -> matrix.set(floatArrayOf(
+                .9f,0f,0f,0f,0f, 0f,1.03f,0f,0f,4f, 0f,0f,1.2f,0f,18f, 0f,0f,0f,1f,0f
+            ))
+            "ROSE" -> matrix.set(floatArrayOf(
+                1.1f,0f,0f,0f,12f, 0f,.92f,0f,0f,0f, 0f,0f,1.05f,0f,8f, 0f,0f,0f,1f,0f
+            ))
+            "AUTUMN" -> matrix.set(floatArrayOf(
+                1.15f,0f,0f,0f,12f, 0f,1.02f,0f,0f,4f, 0f,0f,.8f,0f,-8f, 0f,0f,0f,1f,0f
+            ))
+            "CINEMA" -> {
+                matrix.setSaturation(.78f)
+                matrix.postConcat(ColorMatrix(floatArrayOf(
+                    .95f,0f,0f,0f,4f, 0f,.95f,0f,0f,4f, 0f,0f,.95f,0f,4f, 0f,0f,0f,1f,0f
+                )))
+            }
+            "PORTRAIT" -> {
+                matrix.setSaturation(.9f)
+                matrix.postConcat(ColorMatrix(floatArrayOf(
+                    1.03f,0f,0f,0f,5f, 0f,1.03f,0f,0f,5f, 0f,0f,1.03f,0f,5f, 0f,0f,0f,1f,0f
+                )))
+            }
+            "CRISP" -> {
+                matrix.setSaturation(1.38f)
+                matrix.postConcat(ColorMatrix(floatArrayOf(
+                    1.08f,0f,0f,0f,-10f, 0f,1.08f,0f,0f,-10f, 0f,0f,1.08f,0f,-10f, 0f,0f,0f,1f,0f
+                )))
+            }
+            "MOODY" -> {
+                matrix.setSaturation(.65f)
+                matrix.postConcat(ColorMatrix(floatArrayOf(
+                    1.16f,0f,0f,0f,-16f, 0f,1.16f,0f,0f,-16f, 0f,0f,1.16f,0f,-16f, 0f,0f,0f,1f,0f
+                )))
+            }
+            "POLAROID" -> {
+                matrix.set(floatArrayOf(
+                    1.08f,0f,0f,0f,14f, 0f,1.02f,0f,0f,7f, 0f,0f,.9f,0f,-1f, 0f,0f,0f,1f,0f
+                ))
+                matrix.postConcat(ColorMatrix().apply { setSaturation(.84f) })
+            }
             else -> matrix.reset()
         }
         return matrix
@@ -648,6 +680,121 @@ class MainActivity : ComponentActivity() {
     }
 
 
+    private inner class ZoomWheel(
+        context: android.content.Context,
+        private val onZoomChanged: (Float) -> Unit
+    ) : View(context) {
+        private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x665A6260
+            style = Paint.Style.STROKE
+            strokeWidth = dp(5).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val active = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFB8F48A.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = dp(5).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val ticks = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x99FFFFFF.toInt()
+            strokeWidth = dp(1).toFloat()
+        }
+        private val face = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xDD171A20.toInt() }
+        private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = dp(17).toFloat()
+        }
+        private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFB8F48A.toInt()
+            textAlign = Paint.Align.CENTER
+            textSize = dp(8).toFloat()
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        private val arc = RectF()
+        private var value = 1f
+        private var maximum = 1f
+        private var digital = false
+        private var tracking = false
+        private val startAngle = 135f
+        private val sweepAngle = 270f
+
+        fun update(next: Float, limit: Float, isDigital: Boolean) {
+            maximum = limit.coerceAtLeast(1f)
+            value = next.coerceIn(1f, maximum)
+            digital = isDigital
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = minOf(width, height) * .39f
+            arc.set(cx - radius, cy - radius, cx + radius, cy + radius)
+            canvas.drawCircle(cx, cy, radius - dp(9), face)
+            canvas.drawArc(arc, startAngle, sweepAngle, false, track)
+            val progress = if (maximum <= 1f) 0f else ((value - 1f) / (maximum - 1f)).coerceIn(0f, 1f)
+            canvas.drawArc(arc, startAngle, sweepAngle * progress, false, active)
+            for (i in 0..12) {
+                val angle = Math.toRadians((startAngle + sweepAngle * i / 12f).toDouble())
+                val outer = radius + dp(1)
+                val inner = radius - if (i % 3 == 0) dp(8) else dp(5)
+                canvas.drawLine(
+                    cx + cos(angle).toFloat() * inner,
+                    cy + sin(angle).toFloat() * inner,
+                    cx + cos(angle).toFloat() * outer,
+                    cy + sin(angle).toFloat() * outer,
+                    ticks
+                )
+            }
+            val text = String.format(java.util.Locale.getDefault(), "%.1f×", value)
+            canvas.drawText(text, cx, cy + dp(2).toFloat(), valuePaint)
+            canvas.drawText(if (digital) "DIGITAL" else "ROTATE", cx, cy + dp(17).toFloat(), hintPaint)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    tracking = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    updateFromTouch(event.x, event.y)
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (tracking) updateFromTouch(event.x, event.y)
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (tracking) updateFromTouch(event.x, event.y)
+                    tracking = false
+                    performClick()
+                    return true
+                }
+            }
+            return true
+        }
+
+        private fun updateFromTouch(x: Float, y: Float) {
+            val cx = width / 2f
+            val cy = height / 2f
+            val angle = ((Math.toDegrees(atan2((y - cy).toDouble(), (x - cx).toDouble())) + 360.0) % 360.0).toFloat()
+            var offset = (angle - startAngle + 360f) % 360f
+            if (offset > sweepAngle) {
+                offset = if (offset - sweepAngle < 360f - offset) sweepAngle else 0f
+            }
+            val fraction = (offset / sweepAngle).coerceIn(0f, 1f)
+            onZoomChanged(1f + (maximum - 1f) * fraction)
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            return true
+        }
+    }
+
     private class FilterOverlay(context: android.content.Context) : View(context) {
         var filterName: String = "ORIGINAL"
         private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -667,6 +814,16 @@ class MainActivity : ComponentActivity() {
                 "SEPIA" -> 0x35A87942
                 "MINT" -> 0x2834D5A5
                 "LAVENDER" -> 0x30C58BFF
+                "TEAL" -> 0x2815AFA0
+                "CYBER" -> 0x28D021FF
+                "ARCTIC" -> 0x203E94E8
+                "ROSE" -> 0x24FF7098
+                "AUTUMN" -> 0x28D87528
+                "CINEMA" -> 0x20101830
+                "PORTRAIT" -> 0x10FFC0A0
+                "CRISP" -> 0x10FFFFFF
+                "MOODY" -> 0x28111C3A
+                "POLAROID" -> 0x28E5B66A
                 else -> 0x00000000
             }
             tint.color = color.toInt()
