@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var zoomLabel: TextView
     private var maxZoom = 1f
     private var currentZoom = 1f
+    private lateinit var zoomBar: SeekBar
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
     private var cameraMode = "PHOTO"
@@ -129,9 +130,8 @@ class MainActivity : ComponentActivity() {
         root.addView(gridOverlay, FrameLayout.LayoutParams(-1, -1))
         val pinchZoom = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                currentZoom = (currentZoom * detector.scaleFactor).coerceIn(1f, maxZoom.coerceAtLeast(1f))
-                camera?.cameraControl?.setZoomRatio(currentZoom)
-                if (::zoomLabel.isInitialized) zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", currentZoom)
+                currentZoom = (currentZoom * detector.scaleFactor).coerceIn(1f, zoomLimit())
+                applyZoom(currentZoom)
                 return true
             }
         })
@@ -222,18 +222,18 @@ class MainActivity : ComponentActivity() {
         bottom.addView(filterScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         zoomLabel = label("1.0×", 11f, Color.WHITE, true)
-        zoomRow.addView(zoomLabel, LinearLayout.LayoutParams(dp(48), -2))
-        val zoomBar = SeekBar(this).apply {
+        zoomRow.addView(zoomLabel, LinearLayout.LayoutParams(dp(88), -2))
+        zoomBar = SeekBar(this).apply {
             max = 1000
             progress = 0
             progressTintList = android.content.res.ColorStateList.valueOf(0xFFB8F48A.toInt())
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    val ratio = 1f + (maxZoom - 1f) * progress / 1000f
+                    val limit = zoomLimit()
+                    val ratio = if (limit <= 1f) 1f else 1f + (limit - 1f) * progress / 1000f
                     currentZoom = ratio
-                    camera?.cameraControl?.setZoomRatio(ratio)
-                    zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", ratio)
+                    applyZoom(ratio)
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -247,14 +247,13 @@ class MainActivity : ComponentActivity() {
         toolRow.addView(label("EXPOSURE +", 10f, Color.WHITE, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { changeExposure(1) } })
         bottom.addView(toolRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         val zoomPresets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf(1f, 2f, 5f, 10f).forEach { preset ->
+        listOf(1f, 2f, 5f, 10f, 15f, 20f, 30f).forEach { preset ->
             zoomPresets.addView(label(preset.toInt().toString() + "×", 11f, Color.WHITE, true).apply {
                 background = rounded(0x55333333, 20)
                 setPadding(dp(13), dp(6), dp(13), dp(6))
                 setOnClickListener {
-                    currentZoom = preset.coerceAtMost(maxZoom).coerceAtLeast(1f)
-                    camera?.cameraControl?.setZoomRatio(currentZoom)
-                    zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", currentZoom)
+                    currentZoom = preset.coerceAtMost(zoomLimit()).coerceAtLeast(1f)
+                    applyZoom(currentZoom)
                 }
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
         }
@@ -322,21 +321,49 @@ class MainActivity : ComponentActivity() {
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, selector, preview, capture, videoCapture)
                 maxZoom = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
-                camera?.cameraInfo?.zoomState?.observe(this) { state -> maxZoom = state.maxZoomRatio.coerceAtLeast(1f) }
-                currentZoom = settings.getFloat("zoom", 1f).coerceIn(1f, maxZoom.coerceAtLeast(1f))
-                camera?.cameraControl?.setZoomRatio(currentZoom)
+                camera?.cameraInfo?.zoomState?.observe(this) { state ->
+                    maxZoom = state.maxZoomRatio.coerceAtLeast(1f)
+                    currentZoom = currentZoom.coerceIn(1f, zoomLimit())
+                    applyZoom(currentZoom)
+                }
+                currentZoom = settings.getFloat("zoom", 1f).coerceIn(1f, zoomLimit())
+                applyZoom(currentZoom)
                 val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
                 if (exposureRange != null) {
                     exposureIndex = exposureIndex.coerceIn(exposureRange.lower, exposureRange.upper)
                     camera?.cameraControl?.setExposureCompensationIndex(exposureIndex)
         settings.edit().putInt("exposure", exposureIndex).apply()
                 }
-                if (::zoomLabel.isInitialized) zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", currentZoom)
+                if (::zoomLabel.isInitialized) applyZoom(currentZoom)
                 updateFlashUi()
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not start the camera. Please try again.", Toast.LENGTH_LONG).show()
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun zoomLimit(): Float {
+        val hardware = maxZoom.coerceAtLeast(1f)
+        return if (cameraMode == "VIDEO") hardware else (hardware * 4f).coerceAtMost(40f)
+    }
+
+    private fun applyZoom(value: Float) {
+        val limit = zoomLimit()
+        currentZoom = value.coerceIn(1f, limit)
+        val hardwareZoom = currentZoom.coerceAtMost(maxZoom.coerceAtLeast(1f))
+        camera?.cameraControl?.setZoomRatio(hardwareZoom)
+        val extraCrop = (currentZoom / maxZoom.coerceAtLeast(1f)).coerceAtLeast(1f)
+        if (::previewView.isInitialized) {
+            previewView.scaleX = extraCrop
+            previewView.scaleY = extraCrop
+        }
+        if (::zoomLabel.isInitialized) {
+            val suffix = if (currentZoom > maxZoom + 0.05f && cameraMode != "VIDEO") " DIG" else ""
+            zoomLabel.text = String.format(java.util.Locale.getDefault(), "%.1f×", currentZoom) + suffix
+        }
+        if (::zoomBar.isInitialized && limit > 1f) {
+            zoomBar.progress = (((currentZoom - 1f) / (limit - 1f)) * zoomBar.max).toInt().coerceIn(0, zoomBar.max)
+        }
     }
 
     private fun selectMode(mode: String, row: LinearLayout) {
@@ -468,10 +495,11 @@ class MainActivity : ComponentActivity() {
             contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
         ).build()
         val filterForShot = selectedFilter
+        val softwareCrop = if (cameraMode != "VIDEO" && currentZoom > maxZoom) (maxZoom / currentZoom).coerceIn(0.25f, 1f) else 1f
         imageCapture.takePicture(output, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                 val savedUri = result.savedUri
-                if (savedUri != null && filterForShot != "ORIGINAL") applyFilterToSavedPhoto(savedUri, filterForShot)
+                if (savedUri != null && (filterForShot != "ORIGINAL" || softwareCrop < 0.999f)) applyFilterToSavedPhoto(savedUri, filterForShot, softwareCrop)
                 if (burstRemaining > 1) {
                     handler.postDelayed({ capturePhotoNow(imageCapture, burstRemaining - 1) }, 220)
                 } else {
@@ -490,7 +518,7 @@ class MainActivity : ComponentActivity() {
 
 
 
-    private fun applyFilterToSavedPhoto(uri: Uri, filterName: String) {
+    private fun applyFilterToSavedPhoto(uri: Uri, filterName: String, cropRatio: Float = 1f) {
         filterExecutor.execute {
             var source: Bitmap? = null
             var filtered: Bitmap? = null
@@ -502,7 +530,10 @@ class MainActivity : ComponentActivity() {
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                     colorFilter = ColorMatrixColorFilter(filterMatrix(filterName))
                 }
+                canvas.save()
+                if (cropRatio < 0.999f) canvas.scale(1f / cropRatio, 1f / cropRatio, source.width / 2f, source.height / 2f)
                 canvas.drawBitmap(source, 0f, 0f, paint)
+                canvas.restore()
                 val output = contentResolver.openOutputStream(uri, "wt") ?: throw IllegalStateException("Could not update saved photo")
                 output.use { filtered.compress(Bitmap.CompressFormat.JPEG, 94, it) }
             } catch (_: Exception) {
@@ -587,7 +618,7 @@ class MainActivity : ComponentActivity() {
         item("Timer","Cycle off, 3, 5 and 10 seconds"){cycleTimer()}
         item("Grid overlay","Toggle composition grid"){gridEnabled=!gridEnabled;settings.edit().putBoolean("grid",gridEnabled).apply();gridOverlay.visibility=if(gridEnabled)View.VISIBLE else View.GONE}
         item("Open gallery","View saved photos and videos"){openGallery()}
-        item("Reset zoom","Return to 1× zoom"){currentZoom=1f;camera?.cameraControl?.setZoomRatio(1f);if(::zoomLabel.isInitialized)zoomLabel.text="1.0×"}
+        item("Reset zoom","Return to 1× zoom"){currentZoom=1f;applyZoom(1f)}
         panel.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
         panel.addView(label("Swipe right from the left edge to open",10f,0xFF777777.toInt()))
         dialog.setContentView(panel);dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));dialog.show()

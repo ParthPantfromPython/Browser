@@ -9,10 +9,11 @@ import org.json.JSONArray
 import kotlin.math.*
 
 class GraphActivity:Activity(){
- private val colors=intArrayOf(Color.rgb(99,87,224),Color.rgb(225,91,91),Color.rgb(35,157,125),Color.rgb(225,153,48),Color.rgb(56,132,204))
+ private val colors=intArrayOf(Color.rgb(99,87,224),Color.rgb(225,91,91),Color.rgb(35,157,125),Color.rgb(225,153,48),Color.rgb(56,132,204),Color.rgb(157,92,190),Color.rgb(42,154,170),Color.rgb(190,118,72),Color.rgb(116,142,71),Color.rgb(90,105,170))
  private val formulas=mutableListOf<String>()
  private lateinit var plot:Plot
  private lateinit var rows:LinearLayout
+ private lateinit var lineCount:TextView
  private var degrees=false
  private val prefs by lazy{getSharedPreferences("graph_workspace",0)}
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=Color.rgb(246,247,252);window.navigationBarColor=Color.rgb(246,247,252)
@@ -23,14 +24,15 @@ class GraphActivity:Activity(){
  private fun ui(){
   val root=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(12),dp(14),dp(9));setBackgroundColor(Color.rgb(246,247,252))}
   val head=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL};head.addView(button("‹ Calculator"){finish()});head.addView(label("GRAPHING",12f,Color.rgb(99,87,224),true),LinearLayout.LayoutParams(0,-2,1f));head.addView(button("RAD / DEG"){degrees=!degrees;plot.invalidate()});root.addView(head)
-  root.addView(label("Plot multiple equations • pinch to zoom • drag to pan • tap to trace",11f,Color.GRAY).apply{gravity=Gravity.START;setPadding(0,dp(8),0,dp(8))})
+  root.addView(label("Every active line is plotted together • pinch to zoom • drag to pan • tap to trace",11f,Color.GRAY).apply{gravity=Gravity.START;setPadding(0,dp(8),0,dp(5))})
+  lineCount=label("1 LINE ON GRAPH",10f,Color.rgb(99,87,224),true).apply{gravity=Gravity.START;setPadding(0,0,0,dp(6))};root.addView(lineCount)
   plot=Plot();root.addView(plot,LinearLayout.LayoutParams(-1,0,1f))
-  val actions=LinearLayout(this).apply{orientation=0};actions.addView(button("+ Equation"){add("x^2")});actions.addView(button("Reset view"){plot.reset()});actions.addView(button("Clear"){formulas.clear();add("sin(x)")});root.addView(actions)
+  val actions=LinearLayout(this).apply{orientation=0};actions.addView(button("+ Line"){add("x^2")});actions.addView(button("Reset view"){plot.reset()});actions.addView(button("Clear"){formulas.clear();add("sin(x)")});root.addView(actions)
   val scroll=ScrollView(this);rows=LinearLayout(this).apply{orientation=1};scroll.addView(rows);root.addView(scroll,LinearLayout.LayoutParams(-1,dp(154)));setContentView(root);root.alpha=0f;root.translationY=dp(16).toFloat();root.animate().alpha(1f).translationY(0f).setDuration(380).setInterpolator(android.view.animation.DecelerateInterpolator()).start();render()
  }
  private fun save(){val a=JSONArray();formulas.forEach{a.put(it)};prefs.edit().putString("equations",a.toString()).apply();if(::plot.isInitialized)plot.invalidate()}
  private fun add(s:String){formulas.add(s);save();render()}
- private fun render(){rows.removeAllViews();formulas.forEachIndexed{idx,value->val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL};row.addView(label("●",18f,colors[idx%colors.size],true),LinearLayout.LayoutParams(dp(27),dp(48)));val edit=EditText(this).apply{setSingleLine();textSize=14f;hint="e.g. sin(x), x^2";setText(value);setPadding(dp(10),0,dp(10),0);background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(10).toFloat()};addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){formulas[idx]=s.toString();save()};override fun afterTextChanged(s:android.text.Editable?){}})};row.addView(edit,LinearLayout.LayoutParams(0,dp(44),1f));row.addView(button("×"){if(formulas.size>1)formulas.removeAt(idx) else formulas[0]="";save();render()});rows.addView(row)}}
+ private fun render(){rows.removeAllViews();lineCount.text=formulas.count{it.isNotBlank()}.toString()+" LINES ON GRAPH  •  ALL VISIBLE";formulas.forEachIndexed{idx,value->val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL};row.addView(label("●",18f,colors[idx%colors.size],true),LinearLayout.LayoutParams(dp(27),dp(48)));val edit=EditText(this).apply{setSingleLine();textSize=14f;hint="e.g. sin(x), x^2";setText(value);setPadding(dp(10),0,dp(10),0);background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(10).toFloat()};addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){formulas[idx]=s.toString();save()};override fun afterTextChanged(s:android.text.Editable?){}})};row.addView(edit,LinearLayout.LayoutParams(0,dp(44),1f));row.addView(button("×"){if(formulas.size>1)formulas.removeAt(idx) else formulas[0]="";save();render()});rows.addView(row)}}
  private inner class Plot:View(this@GraphActivity){
   private val grid=Paint(3).apply{color=Color.rgb(230,232,241);strokeWidth=1f};private val axes=Paint(3).apply{color=Color.DKGRAY;strokeWidth=2f};private val labels=Paint(3).apply{color=Color.GRAY;textSize=dp(10).toFloat()};private val curve=Paint(3).apply{style=Paint.Style.STROKE;strokeWidth=dp(2).toFloat();strokeCap=Paint.Cap.ROUND};private var scale=dp(44).toFloat();private var ox=0f;private var oy=0f;private var traceX:Float?=null;private var lx=0f;private var ly=0f;private var moving=false
   private val pinch=ScaleGestureDetector(context,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){override fun onScale(d:ScaleGestureDetector):Boolean{scale=(scale*d.scaleFactor).coerceIn(dp(12).toFloat(),dp(160).toFloat());invalidate();return true}})
