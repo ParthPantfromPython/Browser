@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var gridOverlay: GridOverlay
     private lateinit var filterOverlay: FilterOverlay
     private var selectedFilter = "ORIGINAL"
-    private val filterNames = listOf("ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "VINTAGE", "DREAM", "NOIR")
+    private val filterNames = listOf("ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "VINTAGE", "DREAM", "NOIR", "SUNSET", "GOLDEN", "FADE", "SEPIA", "MINT", "LAVENDER")
     private var capture: ImageCapture? = null
     private var camera: Camera? = null
     private var front = false
@@ -534,6 +534,27 @@ class MainActivity : ComponentActivity() {
             "NOIR" -> matrix.set(floatArrayOf(
                 1.45f,1.45f,1.45f,0f,-115f, 1.45f,1.45f,1.45f,0f,-115f, 1.45f,1.45f,1.45f,0f,-115f, 0f,0f,0f,1f,0f
             ))
+            "SUNSET" -> matrix.set(floatArrayOf(
+                1.18f,0f,0f,0f,18f, 0f,.94f,0f,0f,2f, 0f,0f,.72f,0f,-8f, 0f,0f,0f,1f,0f
+            ))
+            "GOLDEN" -> matrix.set(floatArrayOf(
+                1.12f,0f,0f,0f,14f, 0f,1.04f,0f,0f,7f, 0f,0f,.82f,0f,-5f, 0f,0f,0f,1f,0f
+            ))
+            "FADE" -> {
+                matrix.setSaturation(.72f)
+                matrix.postConcat(ColorMatrix(floatArrayOf(
+                    .92f,0f,0f,0f,18f, 0f,.92f,0f,0f,18f, 0f,0f,.92f,0f,18f, 0f,0f,0f,1f,0f
+                )))
+            }
+            "SEPIA" -> matrix.set(floatArrayOf(
+                .393f,.769f,.189f,0f,0f, .349f,.686f,.168f,0f,0f, .272f,.534f,.131f,0f,0f, 0f,0f,0f,1f,0f
+            ))
+            "MINT" -> matrix.set(floatArrayOf(
+                .88f,0f,0f,0f,4f, 0f,1.12f,0f,0f,14f, 0f,0f,1.02f,0f,8f, 0f,0f,0f,1f,0f
+            ))
+            "LAVENDER" -> matrix.set(floatArrayOf(
+                1.08f,0f,0f,0f,10f, 0f,.92f,0f,0f,0f, 0f,0f,1.14f,0f,16f, 0f,0f,0f,1f,0f
+            ))
             else -> matrix.reset()
         }
         return matrix
@@ -609,6 +630,12 @@ class MainActivity : ComponentActivity() {
                 "VINTAGE" -> 0x32C58B48
                 "DREAM" -> 0x20D9B8FF
                 "NOIR" -> 0x300D1420
+                "SUNSET" -> 0x32FF642E
+                "GOLDEN" -> 0x28FFC84A
+                "FADE" -> 0x1ED8C8B4
+                "SEPIA" -> 0x35A87942
+                "MINT" -> 0x2834D5A5
+                "LAVENDER" -> 0x30C58BFF
                 else -> 0x00000000
             }
             tint.color = color.toInt()
