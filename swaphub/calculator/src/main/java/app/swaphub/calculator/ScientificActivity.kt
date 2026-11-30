@@ -100,8 +100,13 @@ class ScientificActivity : Activity() {
     private fun press(k:String){
         when(k){
             "AC"->{expression="";pendingClosures=0}
-            "DEL"->if(expression.isNotEmpty())expression=expression.dropLast(1)
-            "="->{val value=try{Parser(expression,degrees).parse()}catch(_:Exception){null};if(value==null||!value.isFinite()){output.text="Invalid expression";return};expression=format(value)}
+            "DEL"->if(expression.isNotEmpty()){
+                if(pendingClosures>0){
+                    val end=expression.length-pendingClosures
+                    if(end>0){expression=expression.removeRange(end-1,end)}
+                }else expression=expression.dropLast(1)
+            }
+            "="->{val value=try{Parser(expression,degrees).parse()}catch(_:Exception){null};if(value==null||!value.isFinite()){output.text="Invalid expression";return};expression=format(value);pendingClosures=0}
             "±"->if(expression.isNotBlank())expression=if(expression.startsWith("-"))expression.drop(1) else "-($expression)" else expression="-"
             "sin","cos","tan","asin","acos","atan","ln","log","exp","abs","floor","ceil"->insertFunction(k)
             "√"->insertFunction("sqrt")
