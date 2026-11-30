@@ -335,7 +335,8 @@ class MainActivity : ComponentActivity() {
         if (title.isNotBlank() || body.isNotBlank()) {
             if (index >= 0) notes[index] = updated else notes.add(updated)
             persistNotes()
-            editorStatus?.text = "Saved on this device"
+            val wordCount = body.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+            editorStatus?.text = "Saved · $wordCount words · ${body.length} characters"
         } else if (index >= 0) {
             notes.removeAt(index)
             persistNotes()
