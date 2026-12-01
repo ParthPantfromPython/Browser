@@ -383,7 +383,7 @@ class MainActivity : ComponentActivity() {
         val field = bodyField ?: return
         val text = field.text
         val cursor = field.selectionStart.coerceIn(0, text.length)
-        val lineStart = (text.toString().lastIndexOf('\n', (cursor - 1).coerceAtLeast(0))).let { if (it < 0) 0 else it + 1 }
+        val lineStart = text.toString().lastIndexOf('\n', cursor - 1).let { if (it < 0) 0 else it + 1 }
         val nextBreak = text.toString().indexOf('\n', cursor)
         val lineEnd = if (nextBreak < 0) text.length else nextBreak
         val line = text.substring(lineStart, lineEnd)
