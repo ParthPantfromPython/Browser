@@ -327,7 +327,8 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(titleField)
         val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        tools.addView(action("☐ Checklist") { insertAtCursor("☐ ") }, LinearLayout.LayoutParams(dp(96), -2).apply { marginEnd = dp(5) })
+        tools.addView(action("✓ Task") { toggleTaskAtCursor() }, LinearLayout.LayoutParams(dp(76), -2).apply { marginEnd = dp(5) })
+        tools.addView(action("Heading") { insertAtCursor("\n\n— ") }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
         tools.addView(action("• Bullet") { insertAtCursor("• ") }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
         tools.addView(action("Date") { insertAtCursor(SimpleDateFormat("d MMM yyyy • h:mm a", Locale.getDefault()).format(Date())) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
         tools.addView(action("A−") { adjustEditorTextSize(-1f) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
@@ -375,6 +376,24 @@ class MainActivity : ComponentActivity() {
         val end = field.selectionEnd.coerceAtLeast(start)
         field.text.replace(start, end, value)
         field.setSelection((start + value.length).coerceAtMost(field.text.length))
+        field.requestFocus()
+    }
+
+    private fun toggleTaskAtCursor() {
+        val field = bodyField ?: return
+        val text = field.text
+        val cursor = field.selectionStart.coerceIn(0, text.length)
+        val lineStart = (text.toString().lastIndexOf('\n', (cursor - 1).coerceAtLeast(0))).let { if (it < 0) 0 else it + 1 }
+        val nextBreak = text.toString().indexOf('\n', cursor)
+        val lineEnd = if (nextBreak < 0) text.length else nextBreak
+        val line = text.substring(lineStart, lineEnd)
+        val updated = when {
+            line.trimStart().startsWith("☐") -> line.replaceFirst("☐", "☑")
+            line.trimStart().startsWith("☑") -> line.replaceFirst("☑", "☐")
+            else -> "☐ " + line
+        }
+        text.replace(lineStart, lineEnd, updated)
+        field.setSelection((lineStart + updated.length).coerceAtMost(text.length))
         field.requestFocus()
     }
 

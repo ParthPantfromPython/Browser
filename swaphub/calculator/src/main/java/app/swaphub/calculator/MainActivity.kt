@@ -8,6 +8,7 @@ import android.view.WindowManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -325,9 +326,32 @@ class MainActivity : Activity() {
             .setTitle("Recent calculations")
             .setItems(history.toTypedArray()) { _, which ->
                 val entry = history[which]
+                val originalExpression = entry.substringBeforeLast(" = ")
                 val answer = entry.substringAfterLast(" = ")
-                expression = answer
-                refresh()
+                val actions = arrayOf("Use answer", "Edit expression", "Copy calculation", "Share calculation")
+                AlertDialog.Builder(this)
+                    .setTitle(entry)
+                    .setItems(actions) { _, action ->
+                        when (action) {
+                            0 -> expression = answer
+                            1 -> expression = originalExpression
+                            2 -> {
+                                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Calculation", entry))
+                                android.widget.Toast.makeText(this, "Calculation copied", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            3 -> {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, entry)
+                                }
+                                startActivity(Intent.createChooser(send, "Share calculation"))
+                            }
+                        }
+                        refresh()
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
             }
             .setNeutralButton("Clear") { _, _ -> history.clear(); saveHistory(); refresh() }
             .setNegativeButton("Close", null)

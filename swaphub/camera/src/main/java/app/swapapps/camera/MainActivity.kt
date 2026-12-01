@@ -68,6 +68,9 @@ class MainActivity : ComponentActivity() {
     private var gridEnabled = false
     private var exposureIndex = 0
     private val handler = Handler(Looper.getMainLooper())
+    private var countdownRunnable: Runnable? = null
+    private var countdownRemaining = 0
+    private var countdownCapture: ImageCapture? = null
     private val filterExecutor = Executors.newSingleThreadExecutor()
     private val settings by lazy { getSharedPreferences("camera_preferences_v1", MODE_PRIVATE) }
     private lateinit var modeLabel: TextView
@@ -356,6 +359,7 @@ class MainActivity : ComponentActivity() {
 
     private fun selectMode(mode: String, row: LinearLayout) {
         if (recording != null) stopVideo()
+        cancelCountdown()
         cameraMode = mode
         settings.edit().putString("mode", cameraMode).apply()
         for (i in 0 until row.childCount) {
@@ -380,9 +384,39 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun cycleTimer() {
+        if (countdownRunnable != null) cancelCountdown()
         timerSeconds = when (timerSeconds) { 0 -> 3; 3 -> 5; 5 -> 10; else -> 0 }
         timerButton.text = if (timerSeconds == 0) "◷ OFF" else "◷ ${timerSeconds}s"
         settings.edit().putInt("timer", timerSeconds).apply()
+    }
+
+    private fun cancelCountdown() {
+        countdownRunnable?.let { handler.removeCallbacks(it) }
+        countdownRunnable = null
+        countdownCapture = null
+        countdownRemaining = 0
+        if (::timerButton.isInitialized) {
+            timerButton.text = if (timerSeconds == 0) "◷ OFF" else "◷ ${timerSeconds}s"
+        }
+        if (::shutter.isInitialized) {
+            shutter.isEnabled = true
+            shutter.alpha = 1f
+        }
+    }
+
+    private fun runCountdownTick() {
+        if (countdownRemaining <= 0) {
+            val imageCapture = countdownCapture
+            countdownRunnable = null
+            countdownCapture = null
+            if (::timerButton.isInitialized) timerButton.text = if (timerSeconds == 0) "◷ OFF" else "◷ ${timerSeconds}s"
+            if (imageCapture != null && !isFinishing) capturePhotoNow(imageCapture, if (cameraMode == "BURST") 5 else 1)
+            return
+        }
+        timerButton.text = "◷ ${countdownRemaining}…"
+        countdownRemaining--
+        countdownRunnable = Runnable { runCountdownTick() }
+        handler.postDelayed(countdownRunnable!!, 1000L)
     }
 
     private fun changeExposure(delta: Int) {
@@ -467,15 +501,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun takePhoto() {
+        if (countdownRunnable != null) {
+            cancelCountdown()
+            Toast.makeText(this, "Timer cancelled", Toast.LENGTH_SHORT).show()
+            return
+        }
         val imageCapture = capture ?: run {
             Toast.makeText(this, "Camera is still starting. Try again in a moment.", Toast.LENGTH_SHORT).show()
             return
         }
         if (timerSeconds > 0) {
-            val delay = timerSeconds * 1000L
-            Toast.makeText(this, "Taking photo in ${timerSeconds}s…", Toast.LENGTH_SHORT).show()
-            shutter.isEnabled = false
-            handler.postDelayed({ capturePhotoNow(imageCapture, if (cameraMode == "BURST") 5 else 1) }, delay)
+            countdownCapture = imageCapture
+            countdownRemaining = timerSeconds
+            Toast.makeText(this, "Tap the shutter again to cancel", Toast.LENGTH_SHORT).show()
+            runCountdownTick()
             return
         }
         capturePhotoNow(imageCapture, if (cameraMode == "BURST") 5 else 1)
@@ -678,6 +717,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        cancelCountdown()
         settings.edit().putString("mode", cameraMode).putString("filter", selectedFilter)
             .putInt("timer", timerSeconds).putBoolean("grid", gridEnabled).putBoolean("front", front)
             .putBoolean("flash", flashMode == "ON").putString("flash_mode", flashMode)
