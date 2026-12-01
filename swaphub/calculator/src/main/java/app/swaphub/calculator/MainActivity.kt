@@ -51,6 +51,64 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    private var drawerTouchX = 0f
+    private var drawerTouchY = 0f
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { drawerTouchX = event.x; drawerTouchY = event.y }
+            android.view.MotionEvent.ACTION_UP -> {
+                val dx = event.x - drawerTouchX
+                val dy = event.y - drawerTouchY
+                if (drawerTouchX > resources.displayMetrics.widthPixels - dp(28) && dx < -dp(90) && abs(dy) < dp(85)) showSideDrawer()
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun showSideDrawer() {
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(28), dp(16), dp(18))
+            background = shape(Color.WHITE, 0)
+        }
+        panel.addView(text("CALCULATOR", 12f, purple, true))
+        panel.addView(text("Quick workspace", 22f, ink, true).apply { setPadding(0, dp(7), 0, dp(18)) })
+        fun item(title: String, detail: String, action: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = shape(page, 15)
+                setPadding(dp(14), dp(12), dp(12), dp(12))
+                setOnClickListener { dialog.dismiss(); action() }
+            }
+            row.addView(text(title, 15f, ink, true))
+            row.addView(text(detail, 11f, muted).apply { setPadding(0, dp(3), 0, 0) })
+            panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        item("Scientific calculator", "Trigonometry, powers and advanced functions") { startActivity(Intent(this, ScientificActivity::class.java)) }
+        item("Graphing workspace", "Plot equations and explore curves") { startActivity(Intent(this, GraphActivity::class.java)) }
+        item("Percentage tools", "Discounts, tax, change and interest") { startActivity(Intent(this, PercentageActivity::class.java)) }
+        item("Unit converter", "Convert length, mass, temperature and more") { startActivity(Intent(this, UnitConverterActivity::class.java)) }
+        item("Calculation history", "Reuse, edit, copy or share an earlier result") { showHistory() }
+        item("Paste expression", "Insert a maths expression from your clipboard") {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val raw = try { clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() } catch (_: Exception) { "" }
+            val safe = raw.take(120).filter { it.isLetterOrDigit() || it in "()+-−×÷*/.^%! " }
+            if (safe.isBlank()) android.widget.Toast.makeText(this, "No usable expression found in clipboard", android.widget.Toast.LENGTH_SHORT).show()
+            else { expression = safe; refresh() }
+        }
+        panel.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
+        panel.addView(text("Swipe left from the right edge to open", 10f, muted))
+        dialog.setContentView(panel)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.show()
+        dialog.window?.setLayout(dp(300), -1)
+        dialog.window?.setGravity(Gravity.END)
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        dialog.window?.attributes = dialog.window?.attributes?.apply { dimAmount = .48f }
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun shape(color: Int, radius: Int = 18, stroke: Int = 0) = GradientDrawable().apply {
         setColor(color)

@@ -176,6 +176,25 @@ class MainActivity : ComponentActivity() {
             setPadding(0, dp(10), 0, 0)
         })
         content.addView(hero)
+        val taskTotal = notes.sumOf { note -> Regex("(?m)^\\s*[☐☑]").findAll(note.body).count() }
+        val taskDone = notes.sumOf { note -> Regex("(?m)^\\s*☑").findAll(note.body).count() }
+        val taskCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = shape(Color.WHITE, 20, Color.rgb(232, 233, 240))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        taskCard.addView(label("TASK PROGRESS", 10f, purple, true))
+        taskCard.addView(label(if (taskTotal == 0) "No checklist tasks yet" else "$taskDone of $taskTotal tasks completed", 16f, ink, true).apply { setPadding(0, dp(5), 0, dp(3)) })
+        val taskProgress = if (taskTotal == 0) 0 else (taskDone * 100 / taskTotal)
+        taskCard.addView(label(if (taskTotal == 0) "Add ☐ checklist lines in any note to track progress here." else "$taskProgress% complete across all notes", 11f, muted))
+        val progressTrack = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = taskProgress
+            progressTintList = android.content.res.ColorStateList.valueOf(purple)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(237, 236, 245))
+        }
+        taskCard.addView(progressTrack, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(10) })
+        content.addView(taskCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
         val search = EditText(this).apply {
             hint = "Search your notes"

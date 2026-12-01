@@ -132,6 +132,14 @@ class MainActivity : ComponentActivity() {
         root.addView(filterOverlay, FrameLayout.LayoutParams(-1, -1))
         gridOverlay = GridOverlay(this).apply { visibility = if (gridEnabled) View.VISIBLE else View.GONE }
         root.addView(gridOverlay, FrameLayout.LayoutParams(-1, -1))
+        val doubleTapDetector = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                currentZoom = 1f
+                applyZoom(1f)
+                Toast.makeText(this@MainActivity, "Zoom reset to 1×", Toast.LENGTH_SHORT).show()
+                return true
+            }
+        })
         val pinchZoom = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 currentZoom = (currentZoom * detector.scaleFactor).coerceIn(1f, zoomLimit())
@@ -140,6 +148,7 @@ class MainActivity : ComponentActivity() {
             }
         })
         previewView.setOnTouchListener { _, event ->
+            doubleTapDetector.onTouchEvent(event)
             pinchZoom.onTouchEvent(event)
             if (event.action == MotionEvent.ACTION_UP && !pinchZoom.isInProgress) {
                 val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
