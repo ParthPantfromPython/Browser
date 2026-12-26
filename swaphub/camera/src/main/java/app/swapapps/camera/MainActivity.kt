@@ -75,7 +75,6 @@ class MainActivity : ComponentActivity() {
     private var countdownCapture: ImageCapture? = null
     private val filterExecutor = Executors.newSingleThreadExecutor()
     private val settings by lazy { getSharedPreferences("camera_preferences_v1", MODE_PRIVATE) }
-    private lateinit var modeLabel: TextView
     private lateinit var timerButton: TextView
     private lateinit var gridOverlay: GridOverlay
     private lateinit var filterOverlay: FilterOverlay
@@ -292,7 +291,6 @@ class MainActivity : ComponentActivity() {
                         settings.edit().putString("filter", selectedFilter).apply()
                         filterOverlay.filterName = selectedFilter
                         filterOverlay.invalidate()
-                        modeLabel.text = "$cameraMode MODE  •  $selectedFilter FILTER"
                         dialog.dismiss()
                         Toast.makeText(this@MainActivity, "$selectedFilter selected", Toast.LENGTH_SHORT).show()
                     }
@@ -405,18 +403,9 @@ class MainActivity : ComponentActivity() {
             v.setTextColor(if (selected) 0xFFB8F48A.toInt() else Color.WHITE)
             v.background = rounded(if (selected) 0x553D6330 else 0x55333333, 20)
         }
-        modeLabel.text = when (mode) {
-            "BURST" -> "BURST MODE  •  5 SHOTS"
-            "PRO" -> "PRO PRESET  •  EXPOSURE + ZOOM"
-            "DOCUMENT" -> "DOCUMENT PRESET  •  HIGH DETAIL"
-            "NIGHT" -> "NIGHT PRESET  •  QUALITY CAPTURE"
-            "PORTRAIT" -> "PORTRAIT PRESET  •  QUALITY CAPTURE"
-            else -> "$mode MODE"
-        }
         updateFlashUi()
         timerButton.isEnabled = mode != "VIDEO"
         timerButton.alpha = if (timerButton.isEnabled) 1f else .4f
-        modeLabel.text = "$mode MODE  •  $selectedFilter FILTER"
         startCamera()
     }
 
