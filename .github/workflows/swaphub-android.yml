@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    name: Build all mobile apps
+    name: Build Camera, Calculator and Notes
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -29,36 +29,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build every Android app
+      - name: Build the three apps
         working-directory: swaphub
         run: |
           gradle --no-daemon --stacktrace \
             :camera:assembleDebug \
             :calculator:assembleDebug \
-            :notes:assembleDebug \
-            :calendar:assembleDebug \
-            :clock:assembleDebug \
-            :files:assembleDebug \
-            :gallery:assembleDebug \
-            :music:assembleDebug \
-            :hub:assembleDebug
-      - name: Collect APKs
+            :notes:assembleDebug
+      - name: Collect the three APKs
         run: |
           set -euo pipefail
           mkdir -p apk-output
           cp swaphub/camera/build/outputs/apk/debug/camera-debug.apk apk-output/Camera.apk
           cp swaphub/calculator/build/outputs/apk/debug/calculator-debug.apk apk-output/Calculator.apk
           cp swaphub/notes/build/outputs/apk/debug/notes-debug.apk apk-output/Notes.apk
-          cp swaphub/calendar/build/outputs/apk/debug/calendar-debug.apk apk-output/Calendar.apk
-          cp swaphub/clock/build/outputs/apk/debug/clock-debug.apk apk-output/Clock.apk
-          cp swaphub/files/build/outputs/apk/debug/files-debug.apk apk-output/Files.apk
-          cp swaphub/gallery/build/outputs/apk/debug/gallery-debug.apk apk-output/Gallery.apk
-          cp swaphub/music/build/outputs/apk/debug/music-debug.apk apk-output/Music.apk
-          cp swaphub/hub/build/outputs/apk/debug/hub-debug.apk apk-output/SwapHub.apk
+          test "$(find apk-output -maxdepth 1 -name '*.apk' | wc -l)" -eq 3
           ls -lh apk-output
       - uses: actions/upload-artifact@v4
         with:
-          name: Logic-Nest-Mobile-Apps
+          name: Logic-Nest-Three-Apps
           path: apk-output/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -67,17 +56,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mobile-apps-build-${{ github.run_number }}
-          name: Logic Nest Mobile Apps Build ${{ github.run_number }}
+          name: Logic Nest Three Apps Build ${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           files: |
             apk-output/Camera.apk
             apk-output/Calculator.apk
             apk-output/Notes.apk
-            apk-output/Calendar.apk
-            apk-output/Clock.apk
-            apk-output/Files.apk
-            apk-output/Gallery.apk
-            apk-output/Music.apk
-            apk-output/SwapHub.apk
           make_latest: true
           generate_release_notes: true
