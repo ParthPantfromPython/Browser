@@ -40,6 +40,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.HorizontalScrollView
 import android.widget.TextView
+import android.widget.ImageView
+import android.widget.ScrollView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -204,35 +206,8 @@ class MainActivity : ComponentActivity() {
         bottom.addView(modeLabel.apply {
             setPadding(0, 0, 0, dp(5))
         })
-        val filterScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        filterNames.forEach { name ->
-            filterRow.addView(label(name, 9f, if (name == selectedFilter) 0xFFB8F48A.toInt() else Color.WHITE, true).apply {
-                setPadding(dp(11), dp(8), dp(11), dp(8))
-                background = rounded(if (name == selectedFilter) 0x665C7E3C else 0x55333333, 18)
-                setOnClickListener {
-                    selectedFilter = name
-                    settings.edit().putString("filter", selectedFilter).apply()
-                    for (i in 0 until filterRow.childCount) {
-                        val chip = filterRow.getChildAt(i) as TextView
-                        val active = chip.text.toString() == selectedFilter
-                        chip.setTextColor(if (active) 0xFFB8F48A.toInt() else Color.WHITE)
-                        chip.background = rounded(if (active) 0x665C7E3C else 0x55333333, 18)
-                    }
-                    filterOverlay.filterName = selectedFilter
-                    filterOverlay.invalidate()
-                    modeLabel.text = "$cameraMode MODE  •  $selectedFilter FILTER"
-                }
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
-        }
-        for (i in 0 until filterRow.childCount) {
-            val chip = filterRow.getChildAt(i) as TextView
-            val active = chip.text.toString() == selectedFilter
-            chip.setTextColor(if (active) 0xFFB8F48A.toInt() else Color.WHITE)
-            chip.background = rounded(if (active) 0x665C7E3C else 0x55333333, 18)
-        }
-        filterScroll.addView(filterRow)
-        bottom.addView(filterScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+        val filterHint = label("Selected filter: $selectedFilter", 10f, 0xFFB8F48A.toInt(), true)
+        bottom.addView(filterHint.apply { setPadding(0, 0, 0, dp(7)) })
         val zoomRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -266,7 +241,11 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        controls.addView(label(" ", 12f, Color.WHITE), LinearLayout.LayoutParams(0, dp(48), 1f))
+        controls.addView(label("FILTERS", 10f, 0xFFB8F48A.toInt(), true).apply {
+            background = rounded(0x55333333, 24)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setOnClickListener { showFilterPicker() }
+        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { gravity = Gravity.CENTER_VERTICAL })
         shutter = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -285,7 +264,7 @@ class MainActivity : ComponentActivity() {
         controls.addView(label("⟳", 31f, Color.WHITE, true).apply {
             background = rounded(0x55333333, 40)
             setOnClickListener { switchCamera() }
-        }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { weight = 1f; gravity = Gravity.CENTER })
+        }, LinearLayout.LayoutParams(0, dp(52)).apply { weight = 1f; gravity = Gravity.CENTER })
         bottom.addView(controls)
         bottom.addView(label("Photos are saved to Pictures / Camera", 10f, 0xFF9DA2AE.toInt()).apply {
             setPadding(0, dp(11), 0, 0)
@@ -298,6 +277,60 @@ class MainActivity : ComponentActivity() {
         root.alpha = 0f
         root.translationY = dp(18).toFloat()
         root.animate().alpha(1f).translationY(0f).setDuration(420).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+    }
+
+    private fun showFilterPicker() {
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(20), dp(18), dp(18))
+            background = rounded(0xFF171A20.toInt(), 24)
+        }
+        panel.addView(label("CHOOSE A FILTER", 16f, Color.WHITE, true).apply {
+            setPadding(0, 0, 0, dp(5))
+        })
+        panel.addView(label("Tap one to apply it to the live preview and your next photo.", 11f, 0xFFBFC3CE.toInt()).apply {
+            setPadding(0, 0, 0, dp(14))
+        })
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        filterNames.chunked(3).forEach { names ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            names.forEach { name ->
+                val active = name == selectedFilter
+                val chip = label(name, 11f, if (active) 0xFFB8F48A.toInt() else Color.WHITE, true).apply {
+                    background = rounded(if (active) 0xFF354B2A.toInt() else 0xFF30343D.toInt(), 14)
+                    setPadding(dp(5), dp(16), dp(5), dp(16))
+                    setOnClickListener {
+                        selectedFilter = name
+                        settings.edit().putString("filter", selectedFilter).apply()
+                        filterOverlay.filterName = selectedFilter
+                        filterOverlay.invalidate()
+                        modeLabel.text = "$cameraMode MODE  •  $selectedFilter FILTER"
+                        dialog.dismiss()
+                        Toast.makeText(this@MainActivity, "$selectedFilter selected", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                row.addView(chip, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                })
+            }
+            repeat(3 - names.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(58), 1f))
+            }
+            list.addView(row)
+        }
+        scroll.addView(list)
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, dp(330)))
+        panel.addView(label("CANCEL", 11f, 0xFFB8F48A.toInt(), true).apply {
+            background = rounded(0xFF30343D.toInt(), 18)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setOnClickListener { dialog.dismiss() }
+        }.also { it.setPadding(dp(12), dp(12), dp(12), dp(12)) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        dialog.setContentView(panel)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(36)).coerceAtMost(dp(420)), -2)
     }
 
     private fun startCamera() {
@@ -546,14 +579,19 @@ class MainActivity : ComponentActivity() {
         imageCapture.takePicture(output, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                 val savedUri = result.savedUri
-                if (savedUri != null && (filterForShot != "ORIGINAL" || softwareCrop < 0.999f)) applyFilterToSavedPhoto(savedUri, filterForShot, softwareCrop)
-                if (burstRemaining > 1) {
-                    handler.postDelayed({ capturePhotoNow(imageCapture, burstRemaining - 1) }, 220)
-                } else {
-                    shutter.isEnabled = true
-                    shutter.alpha = 1f
-                    Toast.makeText(this@MainActivity, if (cameraMode == "BURST") "Burst photos saved • $selectedFilter ✓" else "Photo saved • $selectedFilter filter ✓", Toast.LENGTH_SHORT).show()
+                val finishShot: () -> Unit = {
+                    if (burstRemaining > 1) {
+                        handler.postDelayed({ capturePhotoNow(imageCapture, burstRemaining - 1) }, 220)
+                    } else {
+                        shutter.isEnabled = true
+                        shutter.alpha = 1f
+                        if (savedUri != null) showPhotoPreview(savedUri)
+                        Toast.makeText(this@MainActivity, if (cameraMode == "BURST") "Burst saved • latest photo opened in Camera" else "Photo saved and opened in Camera", Toast.LENGTH_SHORT).show()
+                    }
                 }
+                if (savedUri != null && (filterForShot != "ORIGINAL" || softwareCrop < 0.999f)) {
+                    applyFilterToSavedPhoto(savedUri, filterForShot, softwareCrop, finishShot)
+                } else finishShot()
             }
             override fun onError(error: ImageCaptureException) {
                 shutter.isEnabled = true
@@ -565,7 +603,7 @@ class MainActivity : ComponentActivity() {
 
 
 
-    private fun applyFilterToSavedPhoto(uri: Uri, filterName: String, cropRatio: Float = 1f) {
+    private fun applyFilterToSavedPhoto(uri: Uri, filterName: String, cropRatio: Float = 1f, onComplete: () -> Unit = {}) {
         filterExecutor.execute {
             var source: Bitmap? = null
             var filtered: Bitmap? = null
@@ -588,8 +626,47 @@ class MainActivity : ComponentActivity() {
             } finally {
                 source?.recycle()
                 filtered?.recycle()
+                runOnUiThread { if (!isFinishing) onComplete() }
             }
         }
+    }
+
+    private fun showPhotoPreview(uri: Uri) {
+        val dialog = Dialog(this)
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(18), dp(14), dp(14))
+            setBackgroundColor(Color.BLACK)
+        }
+        layout.addView(label("YOUR PHOTO", 13f, 0xFFB8F48A.toInt(), true).apply {
+            setPadding(0, 0, 0, dp(10))
+        })
+        val image = ImageView(this).apply {
+            setImageURI(uri)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "Photo just captured"
+        }
+        layout.addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        actions.addView(label("DONE", 12f, Color.WHITE, true).apply {
+            background = rounded(0xFF344A2A.toInt(), 20)
+            setPadding(dp(28), dp(13), dp(28), dp(13))
+            setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        actions.addView(label("GALLERY", 12f, Color.WHITE, true).apply {
+            background = rounded(0xFF30343D.toInt(), 20)
+            setPadding(dp(20), dp(13), dp(20), dp(13))
+            setOnClickListener { dialog.dismiss(); openGallery() }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) })
+        layout.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        dialog.setContentView(layout)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+        dialog.show()
+        dialog.window?.setLayout(-1, -1)
     }
 
     private fun filterMatrix(name: String): ColorMatrix {
@@ -780,8 +857,8 @@ class MainActivity : ComponentActivity() {
         private var maximum = 1f
         private var digital = false
         private var tracking = false
-        private val startAngle = 135f
-        private val sweepAngle = 270f
+        private val startAngle = -90f
+        private val sweepAngle = 360f
 
         fun update(next: Float, limit: Float, isDigital: Boolean) {
             maximum = limit.coerceAtLeast(1f)
@@ -800,8 +877,8 @@ class MainActivity : ComponentActivity() {
             canvas.drawArc(arc, startAngle, sweepAngle, false, track)
             val progress = if (maximum <= 1f) 0f else ((value - 1f) / (maximum - 1f)).coerceIn(0f, 1f)
             canvas.drawArc(arc, startAngle, sweepAngle * progress, false, active)
-            for (i in 0..12) {
-                val angle = Math.toRadians((startAngle + sweepAngle * i / 12f).toDouble())
+            for (i in 0..24) {
+                val angle = Math.toRadians((startAngle + sweepAngle * i / 24f).toDouble())
                 val outer = radius + dp(1)
                 val inner = radius - if (i % 3 == 0) dp(8) else dp(5)
                 canvas.drawLine(
@@ -814,7 +891,7 @@ class MainActivity : ComponentActivity() {
             }
             val text = String.format(java.util.Locale.getDefault(), "%.1f×", value)
             canvas.drawText(text, cx, cy + dp(2).toFloat(), valuePaint)
-            canvas.drawText(if (digital) "DIGITAL" else "ROTATE", cx, cy + dp(17).toFloat(), hintPaint)
+            canvas.drawText(if (digital) "DIGITAL" else "CIRCULAR", cx, cy + dp(17).toFloat(), hintPaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -847,7 +924,7 @@ class MainActivity : ComponentActivity() {
             if (offset > sweepAngle) {
                 offset = if (offset - sweepAngle < 360f - offset) sweepAngle else 0f
             }
-            val fraction = (offset / sweepAngle).coerceIn(0f, 1f)
+            val fraction = (offset / 360f).coerceIn(0f, 1f)
             onZoomChanged(1f + (maximum - 1f) * fraction)
         }
 
