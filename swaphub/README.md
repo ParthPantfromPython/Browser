@@ -1,14 +1,12 @@
-# Android Apps
+# Logic Nest — Android Apps
 
-This project builds three independent Android apps with separate APKs and dedicated launcher icons.
+This repository contains exactly three standalone Android apps:
 
-## Apps
+- **Camera** — full-screen camera preview, photo/video capture, front/rear switching, flash, timer, tap-to-focus, pinch-to-zoom with a temporary zoom readout, filters, exposure adjustment, grid, burst capture, and in-app photo review.
+- **Calculator** — standard and scientific calculations, graphing workspace, multiple equations, percentage tools, unit conversion, calculation history, and expression editing.
+- **Notes** — local autosaving notes, search, pinning, checklists, templates, text sizing, import helpers, meeting audio recording, backup and restore.
 
-- **Camera** — front/rear camera, flash, video recording with optional audio, zoom slider and presets, pinch zoom, tap-to-focus, exposure adjustment, grid overlay, timer, and five-shot burst mode. Portrait, Night and Document are quality presets, not guaranteed hardware effects.
-- **Calculator** — standard and scientific modes, live expression preview, brackets, powers, trigonometry and inverse trigonometry, roots, logarithms, factorial, percentage, persistent memory, recent calculations and copy-answer action.
-- **Notes** — local notes with autosave, search, pinning, colored note cards, checklist and bullet insertion, and sharing.
-
-Each app is a separate APK and stores its own data locally on the device. Browser is not included in the build or release artifact.
+Only these three modules are included in Gradle settings and CI builds. All retired app module source code has been removed from this repository.
 
 ## Build
 
@@ -16,10 +14,10 @@ Requires JDK 17 and Android SDK platform 35:
 
     gradle :camera:assembleDebug :calculator:assembleDebug :notes:assembleDebug
 
-GitHub Actions builds and collects Camera.apk, Calculator.apk and Notes.apk into the Android-Apps artifact.
+GitHub Actions publishes exactly Camera.apk, Calculator.apk and Notes.apk as the **Logic-Nest-Three-Apps** artifact and release assets.
 
 ## Android limitations
 
-Camera capabilities vary by device. Digital zoom cannot exceed the camera hardware's supported maximum. Portrait blur, computational night processing, document edge detection, panorama stitching and manual ISO/shutter-speed controls are not claimed by the current app.
+Camera features vary by device. Pinch zoom uses CameraX hardware zoom and a bounded digital crop fallback. Portrait, Night and Document are capture presets rather than guaranteed computational effects. Scanned image-only PDF OCR and reliable transcription of arbitrary imported audio/video depend on Android/device services and are not guaranteed.
 
-These are debug-signed test builds, not production Play Store releases. Production distribution requires a securely stored signing key and device testing.
+These are debug-signed test builds. Production distribution requires a securely stored signing key and device testing.
