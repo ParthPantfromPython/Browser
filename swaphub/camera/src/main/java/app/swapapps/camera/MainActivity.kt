@@ -340,7 +340,12 @@ class MainActivity : ComponentActivity() {
                 ).build()
                 videoCapture = VideoCapture.withOutput(recorder)
                 provider.unbindAll()
-                camera = provider.bindToLifecycle(this, selector, preview, capture, videoCapture)
+                // Avoid binding all three camera use cases together; many devices reject that combination.
+                camera = if (cameraMode == "VIDEO") {
+                    provider.bindToLifecycle(this, selector, preview, videoCapture!!)
+                } else {
+                    provider.bindToLifecycle(this, selector, preview, capture!!)
+                }
                 maxZoom = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
                 camera?.cameraInfo?.zoomState?.observe(this) { state ->
                     maxZoom = state.maxZoomRatio.coerceAtLeast(1f)
@@ -356,8 +361,18 @@ class MainActivity : ComponentActivity() {
         settings.edit().putInt("exposure", exposureIndex).apply()
                 }
                 updateFlashUi()
-            } catch (_: Exception) {
-                Toast.makeText(this, "Could not start the camera. Please try again.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                // Retry with preview only so unsupported capture combinations do not leave a black screen.
+                try {
+                    provider.unbindAll()
+                    val previewOnly = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                    camera = provider.bindToLifecycle(this, selector, previewOnly)
+                    capture = null
+                    videoCapture = null
+                    Toast.makeText(this, "Preview started, but photo/video capture failed: " + error.javaClass.simpleName, Toast.LENGTH_LONG).show()
+                } catch (fallbackError: Exception) {
+                    Toast.makeText(this, "Camera could not start: " + fallbackError.javaClass.simpleName, Toast.LENGTH_LONG).show()
+                }
             }
         }, ContextCompat.getMainExecutor(this))
     }
