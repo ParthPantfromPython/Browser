@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
             setTextColor(if (filled) Color.WHITE else purple)
             background = shape(if (filled) purple else Color.rgb(237, 236, 255), 15)
             setPadding(dp(15), dp(11), dp(15), dp(11))
-            setOnClickListener { onClick() }
+            setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK); onClick() }
         }
 
     private fun showHome() {
@@ -297,7 +297,8 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             background = shape(colors[note.color.coerceIn(0, 3)], 20)
             setPadding(dp(15), dp(14), dp(15), dp(13))
-            setOnClickListener { openEditor(note) }
+            contentDescription = "Open note: " + note.title.ifBlank { "Untitled note" }
+            setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK); openEditor(note) }
         }
         box.addView(label(if (note.pinned) "PINNED  •  NOTE" else "NOTE", 10f, Color.rgb(105, 99, 150), true))
         box.addView(label(note.title.ifBlank { "Untitled note" }, 17f, ink, true).apply {

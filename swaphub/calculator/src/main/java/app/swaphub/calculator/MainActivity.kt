@@ -221,7 +221,7 @@ class MainActivity : Activity() {
         background = shape(Color.rgb(237, 236, 255), 14)
         setPadding(dp(16), dp(10), dp(16), dp(10))
         setOnTouchListener { view, event -> when (event.action) { android.view.MotionEvent.ACTION_DOWN -> view.animate().scaleX(.96f).scaleY(.96f).setDuration(75).start(); android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> view.animate().scaleX(1f).scaleY(1f).setDuration(125).start() }; false }
-        setOnClickListener { onClick() }
+        setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK); onClick() }
     }
 
     private fun keyView(key: String): TextView {
@@ -248,7 +248,8 @@ class MainActivity : Activity() {
             background = shape(fill, 18)
             elevation = dp(1).toFloat()
             setOnTouchListener { view, event -> when (event.action) { android.view.MotionEvent.ACTION_DOWN -> view.animate().scaleX(.94f).scaleY(.94f).setDuration(65).start(); android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> view.animate().scaleX(1f).scaleY(1f).setDuration(130).start() }; false }
-            setOnClickListener { press(key) }
+            contentDescription = "Calculator key $key"
+            setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); press(key) }
         }
     }
 

@@ -211,17 +211,6 @@ class MainActivity : ComponentActivity() {
         }
         modeScroll.addView(modeRow)
         bottom.addView(modeScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        modeLabel = label("$cameraMode MODE  •  $selectedFilter FILTER", 10f, 0xFFB8F48A.toInt(), true)
-        bottom.addView(modeLabel.apply {
-            setPadding(0, 0, 0, dp(5))
-        })
-        val filterHint = label("Selected filter: $selectedFilter", 10f, 0xFFB8F48A.toInt(), true)
-        bottom.addView(filterHint.apply { setPadding(0, 0, 0, dp(7)) })
-        val toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        toolRow.addView(label("GRID", 10f, Color.WHITE, true).apply { setPadding(dp(12), dp(6), dp(12), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { gridEnabled = !gridEnabled; settings.edit().putBoolean("grid", gridEnabled).apply(); gridOverlay.visibility = if (gridEnabled) View.VISIBLE else View.GONE } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        toolRow.addView(label("EXPOSURE −", 10f, Color.WHITE, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { changeExposure(-1) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
-        toolRow.addView(label("EXPOSURE +", 10f, Color.WHITE, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); background = rounded(0x55333333, 18); setOnClickListener { changeExposure(1) } })
-        bottom.addView(toolRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -237,7 +226,7 @@ class MainActivity : ComponentActivity() {
                 setColor(Color.WHITE)
                 setStroke(dp(5), 0xFFB8F48A.toInt())
             }
-            setOnClickListener { if (cameraMode == "VIDEO") { if (recording == null) startVideo() else stopVideo() } else takePhoto() }
+            setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK); if (cameraMode == "VIDEO") { if (recording == null) startVideo() else stopVideo() } else takePhoto() }
             addView(View(this@MainActivity).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -792,6 +781,8 @@ class MainActivity : ComponentActivity() {
         item("Flash: $flashMode","Cycle OFF, AUTO and ON"){toggleFlash()}
         item("Timer","Cycle off, 3, 5 and 10 seconds"){cycleTimer()}
         item("Grid overlay","Toggle composition grid"){gridEnabled=!gridEnabled;settings.edit().putBoolean("grid",gridEnabled).apply();gridOverlay.visibility=if(gridEnabled)View.VISIBLE else View.GONE}
+        item("Exposure down","Reduce exposure compensation"){changeExposure(-1)}
+        item("Exposure up","Increase exposure compensation"){changeExposure(1)}
         item("Open gallery","View saved photos and videos"){openGallery()}
         item("Reset zoom","Return to 1× zoom"){currentZoom=1f;applyZoom(1f)}
         panel.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
