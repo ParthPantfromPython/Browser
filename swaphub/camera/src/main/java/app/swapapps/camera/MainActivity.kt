@@ -364,9 +364,11 @@ class MainActivity : ComponentActivity() {
             } catch (error: Exception) {
                 // Retry with preview only so unsupported capture combinations do not leave a black screen.
                 try {
-                    provider.unbindAll()
+                    val fallbackProvider = future.get()
+                    val fallbackSelector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                    fallbackProvider.unbindAll()
                     val previewOnly = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-                    camera = provider.bindToLifecycle(this, selector, previewOnly)
+                    camera = fallbackProvider.bindToLifecycle(this, fallbackSelector, previewOnly)
                     capture = null
                     videoCapture = null
                     Toast.makeText(this, "Preview started, but photo/video capture failed: " + error.javaClass.simpleName, Toast.LENGTH_LONG).show()
